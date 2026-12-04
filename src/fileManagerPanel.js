@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const vscode = require('vscode');
 const { NameValidator } = require('./nameValidator');
-const { ArchiveCatalog } = require('./archiveCatalog');
+const { ArchiveCatalog } = require('./archives/archiveCatalog');
 const { Common } = require('./common');
 const { Config } = require('./config');
 const { DeleteOperation } = require('./deleteOperation');
@@ -134,6 +134,33 @@ class FileManagerPanel {
         instance.#panel.reveal(instance.#panel.viewColumn);
         if (instance.#ready) {
             await instance.#navigateFromExplorer();
+        }
+    }
+
+    /** @param {unknown} resource */
+    static async goToTerminal(resource) {
+        if (!(resource instanceof vscode.Uri) || resource.scheme !== 'file') {
+            return;
+        }
+        try {
+            const target = resource.fsPath;
+            const folder = (await fs.promises.stat(target)).isDirectory() ? target : path.dirname(target);
+            const terminal = vscode.window.activeTerminal;
+            if (!terminal) {
+                vscode.window.createTerminal({ cwd: folder }).show();
+                return;
+            }
+            const shell = FileManagerPanel.#shellKindOf(terminal);
+            const argument = TerminalArgument.format(folder, shell);
+            if (argument === null) {
+                void vscode.window.showErrorMessage(I18n.t('error.terminalUnsafe', { name: folder }));
+                return;
+            }
+            const command = shell === 'cmd' ? 'cd /d' : shell === 'powershell' ? 'cd -LiteralPath' : 'cd --';
+            terminal.sendText(`${command} ${argument}`, true);
+            terminal.show();
+        } catch (error) {
+            void vscode.window.showErrorMessage(Common.errorMessage(error));
         }
     }
 
@@ -288,6 +315,21 @@ class FileManagerPanel {
                     this.#savePaths();
                 }
                 break;
+            case 'openAsArchive':
+                if (session && typeof message.name === 'string' && !NameValidator.problemOf(message.name)) {
+                    try {
+                        await session.openAsArchive(message.name);
+                    } catch (error) {
+                        const reason = Common.errorMessage(error);
+                        const unsupported = /cannot open.*as.*archive|is not archive|unsupported archive container/i
+                            .test(reason);
+                        void vscode.window.showErrorMessage(I18n.t('error.openAsArchive', {
+                            name: message.name,
+                            reason: unsupported ? I18n.t('error.notArchiveContainer') : reason,
+                        }));
+                    }
+                }
+                break;
             case 'openFile':
                 if (session && typeof message.name === 'string') {
                     await this.#openFile(session, message.name, message.asFile === true);
@@ -296,6 +338,19 @@ class FileManagerPanel {
             case 'copyContextText':
                 if (typeof message.text === 'string') {
                     await vscode.env.clipboard.writeText(message.text);
+                }
+                break;
+            case 'terminalContext':
+                if (session?.path && !session.isInArchive) {
+                    const dir = session.path;
+                    if (!message.contextTarget && (typeof message.names?.[0] !== 'string'
+                        || NameValidator.problemOf(message.names[0]))) {
+                        break;
+                    }
+                    const target = message.contextTarget === 'parent' ? path.dirname(dir)
+                        : message.contextTarget === 'current' ? dir
+                        : path.join(dir, String(message.names?.[0] ?? ''));
+                    await FileManagerPanel.goToTerminal(vscode.Uri.file(target));
                 }
                 break;
             case 'revealContext':
@@ -568,9 +623,7 @@ class FileManagerPanel {
     }
 
     /**
-     * Opens the panel's folder in the system file manager: Explorer, Finder, or the Linux desktop's own. The WSL
-     * extension can only reveal an entry in its folder, so under WSL an entry inside is revealed — the one under
-     * the cursor, or any — which opens the folder itself; an empty folder can only be shown in its parent.
+     * Shows the cursor entry, or the current folder, in the system file manager.
      * @param {PanelSession} session
      * @param {string | null} cursorName
      */
@@ -580,35 +633,16 @@ class FileManagerPanel {
             return;
         }
         try {
-            if (vscode.env.remoteName === 'wsl') {
-                const inside = await FileManagerPanel.#entryToReveal(dir, cursorName);
-                await vscode.commands.executeCommand(
-                    'remote-wsl.revealInExplorer',
-                    vscode.Uri.file(inside ? path.join(dir, inside) : dir),
-                );
-            } else {
-                await vscode.env.openExternal(vscode.Uri.file(dir));
-            }
+            const target = cursorName === '..' ? path.dirname(dir)
+                : cursorName && !NameValidator.problemOf(cursorName) ? path.join(dir, cursorName) : dir;
+            await vscode.commands.executeCommand(
+                vscode.env.remoteName === 'wsl' ? 'remote-wsl.revealInExplorer' : 'revealFileInOS',
+                vscode.Uri.file(target),
+            );
         } catch (error) {
             const reason = Common.errorMessage(error);
             void vscode.window.showErrorMessage(I18n.t('error.cannotReveal', { path: dir, details: reason }));
         }
-    }
-
-    /**
-     * @param {string} dir
-     * @param {string | null} cursorName
-     * @returns {Promise<string | null>}
-     */
-    static async #entryToReveal(dir, cursorName) {
-        if (cursorName && !/[\\/]/.test(cursorName) && cursorName !== '..') {
-            const exists = await fs.promises.lstat(path.join(dir, cursorName)).then(() => true, () => false);
-            if (exists) {
-                return cursorName;
-            }
-        }
-        const names = await fs.promises.readdir(dir).catch(() => []);
-        return names.length > 0 ? names.sort()[0] : null;
     }
 
     /** @param {Side} side */

@@ -1,4 +1,5 @@
 {
+    "command.goToTerminal": "Перейти в папку в терминале",
     "command.action": "Действие клавиши File Manager",
     "command.category": "File Manager",
     "command.open": "Открыть File Manager",

@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "Otwórz jako archiwum",
+    "error.notArchiveContainer": "Plik nie jest obsługiwanym kontenerem archiwum.",
+    "error.openAsArchive": "Nie można otworzyć {name} jako archiwum: {reason}",
+    "notice.containerModification": "Zmiany mogą naruszyć strukturę dokumentu lub podpis cyfrowy.",
+    "error.archiveUnsupported": "Operacja „{operation}” nie jest obsługiwana dla archiwów {format}.",
+    "notice.archiveRebuild": "Przetwarzanie może wymagać miejsca na pełne archiwum tymczasowe.",
     "attributes.archive": "Archiwalny",
     "attributes.compressed": "Skompresowany",
     "attributes.encrypted": "Zaszyfrowany",
@@ -276,7 +282,7 @@
     "toolbar.projects": "Foldery projektu",
     "toolbar.properties": "Właściwości",
     "toolbar.rename": "Zmień nazwę",
-    "toolbar.reveal": "Otwórz ten folder w systemowym menedżerze plików",
+    "toolbar.reveal": "Pokaż w systemowym menedżerze plików",
     "toolbar.root": "Katalog główny",
     "toolbar.test": "Testuj archiwa",
     "toolbar.unpack": "Rozpakuj archiwa",
@@ -292,5 +298,6 @@
     "context.selected": "Wybrano: {count}",
     "context.copyName": "Kopiuj nazwę",
     "context.copyRelativePath": "Kopiuj ścieżkę względem obszaru roboczego",
+    "context.goToTerminal": "Przejdź do folderu w terminalu",
     "context.copyFullPath": "Kopiuj pełną ścieżkę"
 }

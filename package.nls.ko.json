@@ -1,4 +1,5 @@
 {
+    "command.goToTerminal": "터미널에서 폴더로 이동",
     "command.action": "File Manager 키 동작",
     "command.category": "File Manager",
     "command.open": "File Manager 열기",

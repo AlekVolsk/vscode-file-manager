@@ -55,6 +55,7 @@ class ToolbarView {
         { action: 'op', operation: 'pack', icon: SvgIcons.PACK, titleKey: 'toolbar.pack', shortcut: 'Alt+F5' },
         { action: 'op', operation: 'unpack', icon: SvgIcons.UNPACK, titleKey: 'toolbar.unpack', shortcut: 'Alt+F9' },
         { action: 'op', operation: 'test', icon: SvgIcons.TEST, titleKey: 'toolbar.test' },
+        { action: 'openAsArchive', icon: SvgIcons.UNPACK, titleKey: 'toolbar.openAsArchive' },
         {},
         {
             action: 'op',

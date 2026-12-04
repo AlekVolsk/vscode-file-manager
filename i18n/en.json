@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "Open as Archive",
+    "error.notArchiveContainer": "The file is not a supported archive container.",
+    "error.openAsArchive": "Cannot open {name} as an archive: {reason}",
+    "notice.containerModification": "Changing the contents may invalidate the document structure or digital signature.",
+    "error.archiveUnsupported": "Operation “{operation}” is not supported for {format} archives.",
+    "notice.archiveRebuild": "Archive processing may require space for a complete temporary archive.",
     "attributes.archive": "Archive",
     "attributes.compressed": "Compressed",
     "attributes.encrypted": "Encrypted",
@@ -276,7 +282,7 @@
     "toolbar.projects": "Project folders",
     "toolbar.properties": "Properties",
     "toolbar.rename": "Rename",
-    "toolbar.reveal": "Open this folder in the system file manager",
+    "toolbar.reveal": "Show in OS File Manager",
     "toolbar.root": "Root",
     "toolbar.test": "Test archives",
     "toolbar.unpack": "Unpack archives",
@@ -292,5 +298,6 @@
     "context.selected": "Selected: {count}",
     "context.copyName": "Copy name",
     "context.copyRelativePath": "Copy workspace-relative path",
+    "context.goToTerminal": "Go to Folder in Terminal",
     "context.copyFullPath": "Copy full path"
 }

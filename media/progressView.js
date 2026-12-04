@@ -5,6 +5,8 @@
  * @typedef {object} OperationProgress
  * @property {'copy' | 'move' | 'delete' | 'attributes' | 'unpack' | 'pack' | 'test'} kind
  * @property {string} [phase]
+ * @property {boolean} [archiveProgress]
+ * @property {number | null} [percent]
  * @property {string} currentName
  * @property {number} [currentDone]
  * @property {number} [currentTotal]
@@ -122,6 +124,14 @@ class ProgressView {
         const currentIsBig = currentTotal >= ProgressView.#CURRENT_BAR_MIN_BYTES;
         this.#fill(currentBar, currentIsBig ? progress?.currentDone ?? 0 : 0, currentTotal);
         const totalBar = /** @type {HTMLElement} */ (box.querySelector('.progress-bar.total'));
+        if (progress?.archiveProgress) {
+            this.#fill(totalBar, progress.percent ?? 0, 100);
+            totalBar.classList.toggle('indeterminate', progress.percent === null);
+            this.#text(box, '.progress-counts', progress.percent === null
+                ? I18n.t('notice.archiveRebuild') : `${progress.percent}% — ${I18n.t('notice.archiveRebuild')}`);
+            return;
+        }
+        totalBar.classList.remove('indeterminate');
         if (progress?.total !== undefined) {
             this.#fill(totalBar, progress.done ?? 0, progress.total);
         } else {

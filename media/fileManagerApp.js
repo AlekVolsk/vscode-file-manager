@@ -143,6 +143,7 @@ class FileManagerApp {
             I18n.set(message.strings ?? {});
             this.#settings = { ...this.#settings, ...message.settings };
             this.#operations.setTrashAvailable(message.capabilities?.trash === true);
+            this.#canReveal = message.capabilities?.revealInOs === true;
             this.#init(message.platform, message.viewState ?? this.#api.getState());
             this.#panels?.left.setRevealAvailable(message.capabilities?.revealInOs === true);
             this.#panels?.right.setRevealAvailable(message.capabilities?.revealInOs === true);
@@ -319,6 +320,7 @@ class FileManagerApp {
             operation: (action, modifiers) => this.#operations.run(action, place.side, modifiers),
             beginDrag: (names, event) => this.#drag.begin(place.side, names, event),
             revealInOs: (name) => post('revealInOs', { name }),
+            openAsArchive: (name) => post('openAsArchive', { name }),
             help: () => void this.#showHelp(),
             viewStateChanged: () => this.#scheduleSave(),
         };
@@ -464,6 +466,11 @@ class FileManagerApp {
                 }
             }));
         }
+        if (writable && !self && entries.length === 1 && !entries[0].isDir) {
+            opening.push(item('toolbar.openAsArchive', () => this.#api.postMessage({
+                type: 'openAsArchive', side, name: entries[0].name,
+            })));
+        }
         if (writable && this.#canReveal) {
             opening.push(item('toolbar.reveal', () => this.#api.postMessage({
                 type: 'revealContext', side, contextTarget: self ? kind : undefined, names,
@@ -475,6 +482,11 @@ class FileManagerApp {
                 value.slice(workspace.path.replace(/[\\/]$/, '').length).replace(/^[\\/]/, '') || '.')));
         }
         copying.push(clipboard('context.copyFullPath', paths));
+        if (writable) {
+            copying.push(item('context.goToTerminal', () => this.#api.postMessage({
+                type: 'terminalContext', side, contextTarget: self ? kind : undefined, names,
+            })));
+        }
         const root = self && (path === '/' || /^[a-z]:[\\/]?$/i.test(path));
         const changing = writable && !root ? [operation('copy'), operation('move')] : [];
         if (writable && !root) {
@@ -497,8 +509,11 @@ class FileManagerApp {
         if (writable && (self || names.length === 1)) {
             details.unshift(operation('attributes'));
         }
+        if (panel.inArchive) {
+            changing.push(operation('copy'), operation('delete'));
+        }
         this.#listMenu.show(event, title, [opening, copying, changing, archives,
-            writable ? [operation('newFolder'), operation('newFile')] : [], details], () => panel.focus());
+            writable ? [operation('newFolder'), operation('newFile')] : [operation('newFolder')], details], () => panel.focus());
     }
 
     /**

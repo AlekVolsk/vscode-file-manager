@@ -1,4 +1,5 @@
 {
+    "command.goToTerminal": "Ir para a pasta no terminal",
     "command.action": "Ação de tecla do File Manager",
     "command.category": "File Manager",
     "command.open": "Abrir o File Manager",

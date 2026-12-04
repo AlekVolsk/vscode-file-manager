@@ -678,6 +678,16 @@ body {
     background: var(--vscode-progressBar-background, var(--vscode-focusBorder));
 }
 
+.progress-bar.indeterminate .progress-fill {
+    width: 35% !important;
+    animation: archive-progress 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes archive-progress {
+    from { transform: translateX(0); }
+    to { transform: translateX(185%); }
+}
+
 .row.drop-target {
     outline: 1px solid var(--vscode-focusBorder);
     outline-offset: -1px;

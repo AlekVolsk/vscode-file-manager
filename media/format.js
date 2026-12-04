@@ -172,7 +172,7 @@ class Format {
      * @returns {boolean}
      */
     static isArchiveName(name) {
-        return /\.(zip|tar\.gz|tgz|tar)$/i.test(name);
+        return /\.(zip|7z|rar|tar\.gz|tgz|tar)$/i.test(name);
     }
 
     /**

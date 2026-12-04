@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "Als Archiv öffnen",
+    "error.notArchiveContainer": "Die Datei ist kein unterstützter Archivcontainer.",
+    "error.openAsArchive": "{name} kann nicht als Archiv geöffnet werden: {reason}",
+    "notice.containerModification": "Änderungen können die Dokumentstruktur oder digitale Signatur ungültig machen.",
+    "error.archiveUnsupported": "Der Vorgang „{operation}“ wird für {format}-Archive nicht unterstützt.",
+    "notice.archiveRebuild": "Die Verarbeitung kann Platz für ein vollständiges temporäres Archiv benötigen.",
     "attributes.archive": "Archiv",
     "attributes.compressed": "Komprimiert",
     "attributes.encrypted": "Verschlüsselt",
@@ -276,7 +282,7 @@
     "toolbar.projects": "Projektordner",
     "toolbar.properties": "Eigenschaften",
     "toolbar.rename": "Umbenennen",
-    "toolbar.reveal": "Diesen Ordner im Dateimanager des Systems öffnen",
+    "toolbar.reveal": "Im Dateimanager des Betriebssystems anzeigen",
     "toolbar.root": "Stammverzeichnis",
     "toolbar.test": "Archive prüfen",
     "toolbar.unpack": "Archive entpacken",
@@ -292,5 +298,6 @@
     "context.selected": "Ausgewählt: {count}",
     "context.copyName": "Name kopieren",
     "context.copyRelativePath": "Relativen Arbeitsbereichspfad kopieren",
+    "context.goToTerminal": "Im Terminal zum Ordner wechseln",
     "context.copyFullPath": "Vollständigen Pfad kopieren"
 }

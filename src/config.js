@@ -8,6 +8,7 @@ class Config {
     static COMMAND_OPEN_LEFT = 'fileManager.openLeft';
     static COMMAND_OPEN_RIGHT = 'fileManager.openRight';
     static COMMAND_ACTION = 'fileManager.action';
+    static COMMAND_GO_TO_TERMINAL = 'fileManager.goToTerminal';
     static PANEL_TITLE = 'File Manager';
     static GLOBAL_STATE_KEY = 'fileManager.viewState';
     static WORKSPACE_STATE_KEY = 'fileManager.paths';

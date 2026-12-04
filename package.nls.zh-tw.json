@@ -1,4 +1,5 @@
 {
+    "command.goToTerminal": "在終端機中前往資料夾",
     "command.action": "File Manager 按鍵動作",
     "command.category": "File Manager",
     "command.open": "開啟 File Manager",

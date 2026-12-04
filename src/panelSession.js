@@ -3,7 +3,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const { ArchiveCatalog } = require('./archiveCatalog');
+const { ArchiveCatalog } = require('./archives/archiveCatalog');
+const { SevenZipEngine } = require('./archives/sevenZipEngine');
 const { Common } = require('./common');
 const { Config } = require('./config');
 const { DirectoryWatcher } = require('./directoryWatcher');
@@ -80,6 +81,20 @@ class PanelSession {
     /** @returns {string | null} */
     get archivePath() {
         return this.#archive?.file ?? null;
+    }
+
+    /** @param {string} name */
+    async openAsArchive(name) {
+        if (this.#archive || !this.#path || /[\\/]/.test(name) || name === '.' || name === '..') return;
+        const file = path.join(this.#path, name);
+        if (!(await fs.promises.stat(file)).isFile()) return;
+        try {
+            await new SevenZipEngine().detect(file);
+            await this.#enterArchive(++this.#navigation, file, [], null);
+        } catch (error) {
+            SevenZipEngine.forget(file);
+            throw error;
+        }
     }
 
     /**

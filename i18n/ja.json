@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "アーカイブとして開く",
+    "error.notArchiveContainer": "サポートされているアーカイブコンテナーではありません。",
+    "error.openAsArchive": "{name} をアーカイブとして開けません: {reason}",
+    "notice.containerModification": "内容の変更により文書構造やデジタル署名が無効になる場合があります。",
+    "error.archiveUnsupported": "操作「{operation}」は {format} アーカイブではサポートされていません。",
+    "notice.archiveRebuild": "処理には一時アーカイブ全体を保存する空き容量が必要な場合があります。",
     "attributes.archive": "アーカイブ",
     "attributes.compressed": "圧縮",
     "attributes.encrypted": "暗号化",
@@ -276,7 +282,7 @@
     "toolbar.projects": "プロジェクト フォルダー",
     "toolbar.properties": "プロパティ",
     "toolbar.rename": "名前の変更",
-    "toolbar.reveal": "このフォルダーをシステムのファイル マネージャーで開く",
+    "toolbar.reveal": "OS のファイルマネージャーに表示",
     "toolbar.root": "ルート",
     "toolbar.test": "アーカイブをテスト",
     "toolbar.unpack": "アーカイブを展開",
@@ -292,5 +298,6 @@
     "context.selected": "選択数: {count}",
     "context.copyName": "名前をコピー",
     "context.copyRelativePath": "ワークスペースの相対パスをコピー",
+    "context.goToTerminal": "ターミナルでフォルダーに移動",
     "context.copyFullPath": "フルパスをコピー"
 }

@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "Apri come archivio",
+    "error.notArchiveContainer": "Il file non è un contenitore di archivio supportato.",
+    "error.openAsArchive": "Impossibile aprire {name} come archivio: {reason}",
+    "notice.containerModification": "Le modifiche possono invalidare la struttura del documento o la firma digitale.",
+    "error.archiveUnsupported": "L’operazione «{operation}» non è supportata per gli archivi {format}.",
+    "notice.archiveRebuild": "L’elaborazione può richiedere spazio per un archivio temporaneo completo.",
     "attributes.archive": "Archivio",
     "attributes.compressed": "Compresso",
     "attributes.encrypted": "Crittografato",
@@ -276,7 +282,7 @@
     "toolbar.projects": "Cartelle del progetto",
     "toolbar.properties": "Proprietà",
     "toolbar.rename": "Rinomina",
-    "toolbar.reveal": "Apri questa cartella nel file manager di sistema",
+    "toolbar.reveal": "Mostra nel gestore file del sistema",
     "toolbar.root": "Radice",
     "toolbar.test": "Verifica archivi",
     "toolbar.unpack": "Estrai archivi",
@@ -292,5 +298,6 @@
     "context.selected": "Selezionati: {count}",
     "context.copyName": "Copia nome",
     "context.copyRelativePath": "Copia percorso relativo all’area di lavoro",
+    "context.goToTerminal": "Vai alla cartella nel terminale",
     "context.copyFullPath": "Copia percorso completo"
 }

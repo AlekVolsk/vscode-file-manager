@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "Abrir como arquivo compactado",
+    "error.notArchiveContainer": "O arquivo não é um contêiner compactado compatível.",
+    "error.openAsArchive": "Não foi possível abrir {name} como arquivo compactado: {reason}",
+    "notice.containerModification": "Alterações podem invalidar a estrutura do documento ou a assinatura digital.",
+    "error.archiveUnsupported": "A operação “{operation}” não é compatível com arquivos {format}.",
+    "notice.archiveRebuild": "O processamento pode exigir espaço para um arquivo temporário completo.",
     "attributes.archive": "Arquivo",
     "attributes.compressed": "Compactado",
     "attributes.encrypted": "Criptografado",
@@ -276,7 +282,7 @@
     "toolbar.projects": "Pastas do projeto",
     "toolbar.properties": "Propriedades",
     "toolbar.rename": "Renomear",
-    "toolbar.reveal": "Abrir esta pasta no gerenciador de arquivos do sistema",
+    "toolbar.reveal": "Mostrar no gerenciador de arquivos do sistema",
     "toolbar.root": "Raiz",
     "toolbar.test": "Testar arquivos compactados",
     "toolbar.unpack": "Extrair arquivos compactados",
@@ -292,5 +298,6 @@
     "context.selected": "Selecionados: {count}",
     "context.copyName": "Copiar nome",
     "context.copyRelativePath": "Copiar caminho relativo ao espaço de trabalho",
+    "context.goToTerminal": "Ir para a pasta no terminal",
     "context.copyFullPath": "Copiar caminho completo"
 }

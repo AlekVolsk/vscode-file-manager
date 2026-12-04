@@ -35,6 +35,8 @@ function activate(context) {
         vscode.commands.registerCommand(Config.COMMAND_OPEN_RIGHT,
             (resource) => FileManagerPanel.openFromExplorer(context, 'right', resource)),
         vscode.commands.registerCommand(Config.COMMAND_ACTION, (action) => FileManagerPanel.runAction(action)),
+        vscode.commands.registerCommand(Config.COMMAND_GO_TO_TERMINAL,
+            (resource) => FileManagerPanel.goToTerminal(resource)),
         vscode.window.registerWebviewPanelSerializer(Config.VIEW_TYPE, {
             async deserializeWebviewPanel(panel, state) {
                 FileManagerPanel.restore(panel, context, state);

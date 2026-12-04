@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "Otevřít jako archiv",
+    "error.notArchiveContainer": "Soubor není podporovaný archivní kontejner.",
+    "error.openAsArchive": "Nelze otevřít {name} jako archiv: {reason}",
+    "notice.containerModification": "Změny mohou narušit strukturu dokumentu nebo digitální podpis.",
+    "error.archiveUnsupported": "Operace „{operation}“ není podporována pro archivy {format}.",
+    "notice.archiveRebuild": "Zpracování může vyžadovat místo pro celý dočasný archiv.",
     "attributes.archive": "Archivovat",
     "attributes.compressed": "Komprimovaný",
     "attributes.encrypted": "Šifrovaný",
@@ -276,7 +282,7 @@
     "toolbar.projects": "Složky projektu",
     "toolbar.properties": "Vlastnosti",
     "toolbar.rename": "Přejmenovat",
-    "toolbar.reveal": "Otevřít tuto složku ve správci souborů systému",
+    "toolbar.reveal": "Zobrazit ve správci souborů systému",
     "toolbar.root": "Kořen",
     "toolbar.test": "Otestovat archivy",
     "toolbar.unpack": "Rozbalit archivy",
@@ -292,5 +298,6 @@
     "context.selected": "Vybráno: {count}",
     "context.copyName": "Kopírovat název",
     "context.copyRelativePath": "Kopírovat cestu relativní k pracovnímu prostoru",
+    "context.goToTerminal": "Přejít do složky v terminálu",
     "context.copyFullPath": "Kopírovat úplnou cestu"
 }

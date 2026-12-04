@@ -1,4 +1,5 @@
 {
+    "command.goToTerminal": "ターミナルでフォルダーに移動",
     "command.action": "File Manager のキー操作",
     "command.category": "File Manager",
     "command.open": "File Manager を開く",

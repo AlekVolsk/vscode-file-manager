@@ -2,7 +2,7 @@
     "name": "file-manager",
     "displayName": "File Manager",
     "description": "Two-panel file manager in an editor tab, in the spirit of Total Commander and Midnight Commander.",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "publisher": "AlekVolsk",
     "author": "AlekVolsk",
     "license": "BSD-3-Clause",
@@ -37,6 +37,11 @@
     },
     "contributes": {
         "commands": [
+            {
+                "command": "fileManager.goToTerminal",
+                "title": "%command.goToTerminal%",
+                "category": "%command.category%"
+            },
             {
                 "command": "fileManager.openLeft",
                 "title": "%command.openLeft%",
@@ -251,6 +256,11 @@
                     "command": "fileManager.openRight",
                     "when": "resourceScheme == file",
                     "group": "1_fileManager@2"
+                },
+                {
+                    "command": "fileManager.goToTerminal",
+                    "when": "resourceScheme == file && explorerResourceIsFolder",
+                    "group": "1_fileManager@3"
                 }
             ],
             "editor/title": [

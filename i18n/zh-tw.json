@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "作為封存檔開啟",
+    "error.notArchiveContainer": "此檔案不是支援的封存容器。",
+    "error.openAsArchive": "無法將 {name} 作為封存檔開啟：{reason}",
+    "notice.containerModification": "修改內容可能破壞文件結構或數位簽章。",
+    "error.archiveUnsupported": "類型為 {format} 的封存檔不支援「{operation}」操作。",
+    "notice.archiveRebuild": "處理可能需要足夠的空間來儲存完整的暫存封存檔。",
     "attributes.archive": "封存",
     "attributes.compressed": "已壓縮",
     "attributes.encrypted": "已加密",
@@ -276,7 +282,7 @@
     "toolbar.projects": "專案資料夾",
     "toolbar.properties": "內容",
     "toolbar.rename": "重新命名",
-    "toolbar.reveal": "在系統檔案管理員中開啟此資料夾",
+    "toolbar.reveal": "在系統檔案管理員中顯示",
     "toolbar.root": "根目錄",
     "toolbar.test": "測試封存檔",
     "toolbar.unpack": "解壓縮封存檔",
@@ -292,5 +298,6 @@
     "context.selected": "已選取：{count}",
     "context.copyName": "複製名稱",
     "context.copyRelativePath": "複製相對於工作區的路徑",
+    "context.goToTerminal": "在終端機中前往資料夾",
     "context.copyFullPath": "複製完整路徑"
 }

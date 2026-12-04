@@ -83,6 +83,13 @@ class OperationsController {
         if (!this.#panel(side).canOperate) {
             return;
         }
+        if (this.#panel(side).inArchive
+            && !['copy', 'delete', 'newFolder', 'test'].includes(action)) {
+            await this.#notice(I18n.t('common.failed'), I18n.t('error.archiveUnsupported', {
+                operation: I18n.t(`toolbar.${action}`), format: Format.lastSegment(this.#panel(side).path ?? ''),
+            }));
+            return;
+        }
         switch (action) {
             case 'newFolder':
                 await this.#create(side, 'folder');
@@ -261,7 +268,8 @@ class OperationsController {
         }
         const targetDir = dropTarget?.path ?? this.#context.panel(side === 'left' ? 'right' : 'left').path ?? '';
         const separator = this.#context.platformKind() === 'win' ? '\\' : '/';
-        const destination = names.length === 1 && targetDir !== ''
+        const targetPanel = this.#context.panel(side === 'left' ? 'right' : 'left');
+        const destination = names.length === 1 && targetDir !== '' && !targetPanel.inArchive
             ? `${targetDir.endsWith(separator) ? targetDir : targetDir + separator}${names[0]}`
             : targetDir;
         const folder = dropTarget?.folderName;
@@ -512,7 +520,7 @@ class OperationsController {
         if (names.length === 0) {
             return;
         }
-        const permanent = shiftKey || !this.#trashAvailable;
+        const permanent = panel.inArchive || shiftKey || !this.#trashAvailable;
         const entry = panel.operationEntries[0];
         const question = names.length === 1
             ? I18n.t(entry?.isDir ? 'delete.folder' : 'delete.file', { name: names[0] })

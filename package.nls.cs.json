@@ -1,4 +1,5 @@
 {
+    "command.goToTerminal": "Přejít do složky v terminálu",
     "command.action": "Akce klávesy File Manager",
     "command.category": "File Manager",
     "command.open": "Otevřít File Manager",

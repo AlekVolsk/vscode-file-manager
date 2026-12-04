@@ -1,4 +1,5 @@
 {
+    "command.goToTerminal": "Przejdź do folderu w terminalu",
     "command.action": "Akcja klawisza File Manager",
     "command.category": "File Manager",
     "command.open": "Otwórz File Manager",

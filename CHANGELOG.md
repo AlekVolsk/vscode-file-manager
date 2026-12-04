@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 - 2026-12-04
+
+- Bundled 7-Zip powers archive browsing, extraction, creation and testing through a dedicated archive layer. Bundling the binaries for all supported platforms increases the extension package from about 0.5 MB to 12 MB — sorry about the size.
+- ZIP, 7Z and TAR support copying entries in, creating folders and permanent deletion, with cancellable progress.
+- TGZ and RAR writes are unsupported. Extraction uses temporary staging and rejects linked or encrypted entries.
+- Open as Archive in the toolbar and file context menu detects supported containers by content, including ZIP-based documents and application packages. Explicitly opened containers support the operations of their detected archive format, with a warning before modification.
+- Explorer and File Manager context menus can change the active terminal's directory, creating a terminal if needed.
+- File Manager context menus show entries in the OS file manager; the toolbar reveals the cursor entry and uses the same label.
+
 ## 1.3.0 - 2026-11-13
 
 - File list context menus support selection-aware file operations, clipboard paths and keyboard navigation.

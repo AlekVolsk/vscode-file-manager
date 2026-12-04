@@ -1,4 +1,5 @@
 {
+    "command.goToTerminal": "Terminalde klasöre git",
     "command.action": "File Manager tuş eylemi",
     "command.category": "File Manager",
     "command.open": "File Manager’ı aç",

@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "Открыть как архив",
+    "error.notArchiveContainer": "Файл не является поддерживаемым архивным контейнером.",
+    "error.openAsArchive": "Не удалось открыть «{name}» как архив: {reason}",
+    "notice.containerModification": "Изменение содержимого может нарушить структуру документа или цифровую подпись.",
+    "error.archiveUnsupported": "Операция «{operation}» для архива типа {format} не поддерживается.",
+    "notice.archiveRebuild": "Обработка архива может потребовать места под полный временный архив.",
     "attributes.archive": "Архивный",
     "attributes.compressed": "Сжатый",
     "attributes.encrypted": "Зашифрованный",
@@ -276,7 +282,7 @@
     "toolbar.projects": "Папки проекта",
     "toolbar.properties": "Свойства",
     "toolbar.rename": "Переименовать",
-    "toolbar.reveal": "Открыть эту папку в файловом менеджере системы",
+    "toolbar.reveal": "Показать в проводнике ОС",
     "toolbar.root": "Корень",
     "toolbar.test": "Проверить архивы",
     "toolbar.unpack": "Распаковать архивы",
@@ -291,6 +297,7 @@
     "unpack.intoSubfolder": "В подпапку с именем архива",
     "context.selected": "Выбрано: {count}",
     "context.copyName": "Копировать имя",
-    "context.copyRelativePath": "Копировать путь относительно workspace",
+    "context.copyRelativePath": "Копировать путь относительно рабочей области",
+    "context.goToTerminal": "Перейти в папку в терминале",
     "context.copyFullPath": "Копировать полный путь"
 }

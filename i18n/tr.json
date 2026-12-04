@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "Arşiv olarak aç",
+    "error.notArchiveContainer": "Dosya desteklenen bir arşiv kapsayıcısı değil.",
+    "error.openAsArchive": "{name} arşiv olarak açılamadı: {reason}",
+    "notice.containerModification": "Değişiklikler belge yapısını veya dijital imzayı geçersiz kılabilir.",
+    "error.archiveUnsupported": "“{operation}” işlemi {format} arşivleri için desteklenmiyor.",
+    "notice.archiveRebuild": "İşlem, tam bir geçici arşiv için alan gerektirebilir.",
     "attributes.archive": "Arşiv",
     "attributes.compressed": "Sıkıştırılmış",
     "attributes.encrypted": "Şifreli",
@@ -276,7 +282,7 @@
     "toolbar.projects": "Proje klasörleri",
     "toolbar.properties": "Özellikler",
     "toolbar.rename": "Yeniden adlandır",
-    "toolbar.reveal": "Bu klasörü sistemin dosya yöneticisinde aç",
+    "toolbar.reveal": "Sistem dosya yöneticisinde göster",
     "toolbar.root": "Kök",
     "toolbar.test": "Arşivleri test et",
     "toolbar.unpack": "Arşivleri ayıkla",
@@ -292,5 +298,6 @@
     "context.selected": "Seçilen: {count}",
     "context.copyName": "Adı kopyala",
     "context.copyRelativePath": "Çalışma alanına göre göreli yolu kopyala",
+    "context.goToTerminal": "Terminalde klasöre git",
     "context.copyFullPath": "Tam yolu kopyala"
 }

@@ -2,13 +2,16 @@
 'use strict';
 
 const fs = require('fs');
+const vscode = require('vscode');
 const path = require('path');
 const { Common } = require('./common');
 const { Config } = require('./config');
-const { ArchiveCatalog } = require('./archiveCatalog');
-const { ArchiveExtractor } = require('./archiveExtractor');
-const { ArchivePacker } = require('./archivePacker');
-const { ArchiveTester } = require('./archiveTester');
+const { ArchiveCatalog } = require('./archives/archiveCatalog');
+const { SevenZipEngine } = require('./archives/sevenZipEngine');
+const { ArchiveOperations } = require('./archives/archiveOperations');
+const { ArchiveExtractor } = require('./archives/archiveExtractor');
+const { ArchivePacker } = require('./archives/archivePacker');
+const { ArchiveTester } = require('./archives/archiveTester');
 const { AttributeOperation } = require('./attributeOperation');
 const { CopyOperation } = require('./copyOperation');
 const { DeleteOperation } = require('./deleteOperation');
@@ -31,6 +34,19 @@ class OperationHost {
     static #POSIX_BITS = 0o7777;
     /** ReadOnly 1, Hidden 2, System 4, Archive 32 */
     static #WINDOWS_BITS = 39;
+
+    /** @type {Set<string>} */
+    static #confirmedContainers = new Set();
+
+    /** @param {string} file */
+    static async #confirmContainer(file) {
+        if (!SevenZipEngine.isExplicit(file) || OperationHost.#confirmedContainers.has(file)) return;
+        const proceed = I18n.t('button.overwrite');
+        const answer = await vscode.window.showWarningMessage(I18n.t('notice.containerModification'),
+            { modal: true }, proceed);
+        if (answer !== proceed) throw new OperationAborted();
+        OperationHost.#confirmedContainers.add(file);
+    }
 
     #post;
     #sessions;
@@ -192,6 +208,25 @@ class OperationHost {
      * @returns {Promise<{ focusName: string }>}
      */
     async #create(message) {
+        const archive = this.#archiveOf(message.side);
+        if (archive) {
+            this.#requireIdle();
+            const name = String(message.name ?? '');
+            OperationHost.#requireValidName(name);
+            if (message.kind !== 'folder' || (message.contextTarget && message.contextTarget !== 'current')) {
+                throw new Error(I18n.t('error.archiveUnsupported', {
+                    operation: I18n.t('dialog.newFile'), format: ArchiveCatalog.formatOf(archive.file) ?? '?',
+                }));
+            }
+            ArchiveOperations.requireWritable(archive.file, I18n.t('dialog.newFolder'));
+            await OperationHost.#confirmContainer(archive.file);
+            const cancellation = { cancelled: false };
+            this.#runInBackground(I18n.t('dialog.newFolder'), cancellation, async () => {
+                await ArchiveOperations.mkdir(archive.file, archive.inner, name, this.#archiveOptions(cancellation));
+                return { ...OperationHost.#emptySummary(), done: 1 };
+            });
+            return { focusName: name };
+        }
         const folder = this.#folderOf(message.side, message.contextTarget);
         const dir = message.contextTarget ? path.dirname(folder) : folder;
         const name = String(message.name ?? '');
@@ -251,6 +286,30 @@ class OperationHost {
      */
     async #startCopy(message) {
         this.#requireIdle();
+        const archive = this.#archiveOf(message.side);
+        const source = this.#sessions()[message.side === 'left' ? 'left' : 'right'].path;
+        const destination = path.resolve(source || '.', String(message.destination ?? '').trim());
+        const targetArchive = await ArchiveOperations.locate(destination);
+        if (archive || targetArchive) {
+            if (message.move === true || message.contextTarget || !source) {
+                throw new Error(I18n.t('error.archiveUnsupported', {
+                    operation: I18n.t('operation.move'),
+                    format: ArchiveCatalog.formatOf(archive?.file ?? targetArchive?.file ?? '') ?? '?',
+                }));
+            }
+            if (targetArchive) {
+                ArchiveOperations.requireWritable(targetArchive.file, I18n.t('operation.copy'));
+                await OperationHost.#confirmContainer(targetArchive.file);
+            }
+            const names = OperationHost.#requireEntryNames(message.names);
+            const cancellation = { cancelled: false };
+            this.#runInBackground(I18n.t('operation.copy'), cancellation, () => ArchiveOperations.copy({
+                source, names, destination, cancellation,
+                ask: (question) => this.#ask(question),
+                onProgress: (progress) => this.#reportProgress({ kind: 'copy', ...progress }),
+            }));
+            return {};
+        }
         const folder = this.#folderOf(message.side, message.contextTarget);
         const dir = message.contextTarget ? path.dirname(folder) : folder;
         const names = message.contextTarget ? [path.basename(folder) || '.']
@@ -280,6 +339,21 @@ class OperationHost {
      */
     async #startDelete(message) {
         this.#requireIdle();
+        const archive = this.#archiveOf(message.side);
+        if (archive) {
+            ArchiveOperations.requireWritable(archive.file, I18n.t('operation.delete'));
+            await OperationHost.#confirmContainer(archive.file);
+            if (message.contextTarget) throw new Error(I18n.t('error.invalidEntry'));
+            const names = OperationHost.#requireEntryNames(message.names)
+                .map((name) => [archive.inner, name].filter(Boolean).join('/'));
+            const cancellation = { cancelled: false };
+            this.#runInBackground(I18n.t('operation.delete'), cancellation, async () => {
+                await new SevenZipEngine().update(archive.file, 'delete', names,
+                    path.dirname(archive.file), this.#archiveOptions(cancellation));
+                return { ...OperationHost.#emptySummary(), done: names.length };
+            });
+            return {};
+        }
         const folder = this.#folderOf(message.side, message.contextTarget);
         const dir = message.contextTarget ? path.dirname(folder) : folder;
         const names = message.contextTarget ? [path.basename(folder) || '.']
@@ -572,6 +646,25 @@ class OperationHost {
         const sessions = this.#sessions();
         void sessions.left.refreshNow();
         void sessions.right.refreshNow();
+    }
+
+    /** @param {{ cancelled: boolean }} cancellation */
+    #archiveOptions(cancellation) {
+        return {
+            cancellation,
+            onProgress: (/** @type {import('./archives/sevenZipProcess').ArchiveProgress} */ progress) =>
+                this.#reportProgress({ kind: 'pack', ...progress, archiveProgress: true,
+                    doneFiles: 0, totalFiles: 0 }),
+        };
+    }
+
+    /** @param {unknown} side */
+    #archiveOf(side) {
+        if (side !== 'left' && side !== 'right') throw new Error(I18n.t('error.unknownPanel'));
+        const session = this.#sessions()[side];
+        return session.archivePath && session.path
+            ? { file: session.archivePath,
+                inner: path.relative(session.archivePath, session.path).split(path.sep).join('/') } : null;
     }
 
     /**

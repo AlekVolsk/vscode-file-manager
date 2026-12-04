@@ -91,6 +91,7 @@
  * @property {(action: OperationAction, modifiers: { shiftKey: boolean }) => void} operation
  * @property {(names: string[], event: MouseEvent) => void} beginDrag
  * @property {(cursorName: string | null) => void} revealInOs
+ * @property {(name: string) => void} openAsArchive
  * @property {() => void} neighbor
  * @property {() => void} help
  */
@@ -408,7 +409,7 @@ class PanelView {
      * @returns {boolean}
      */
     get canOperate() {
-        return this.#path !== null && this.#path !== '' && !this.#inArchive;
+        return this.#path !== null && this.#path !== '';
     }
 
     /**
@@ -878,6 +879,11 @@ class PanelView {
             case 'project':
                 this.#openProjectFolder();
                 return;
+            case 'openAsArchive': {
+                const entry = this.cursorEntry;
+                if (!this.#inArchive && entry && !entry.isDir) this.#callbacks.openAsArchive(entry.name);
+                break;
+            }
             case 'reveal':
                 this.#callbacks.revealInOs(this.#currentName());
                 break;
@@ -916,6 +922,8 @@ class PanelView {
         for (const button of this.#root.querySelectorAll('[data-operation]')) {
             button.toggleAttribute('disabled', !this.canOperate);
         }
+        this.#query('[data-action="openAsArchive"]').toggleAttribute('disabled',
+            this.#inArchive || !this.canOperate || !this.cursorEntry || this.cursorEntry.isDir);
         this.#root.classList.toggle('in-archive', this.#inArchive);
     }
 
@@ -1306,6 +1314,8 @@ class PanelView {
     }
 
     #renderRows() {
+        this.#query('[data-action="openAsArchive"]').toggleAttribute('disabled',
+            this.#inArchive || !this.canOperate || !this.cursorEntry || this.cursorEntry.isDir);
         const height = this.#viewport.clientHeight;
         const first = Math.max(0, Math.floor(this.#viewport.scrollTop / this.#rowHeight));
         const last = Math.min(this.#rows.length, first + Math.ceil(height / this.#rowHeight) + 1);
@@ -1444,6 +1454,7 @@ class PanelView {
             return;
         }
         this.#cursor = Math.min(Math.max(0, index), this.#rows.length - 1);
+        this.#updateRevealButton();
         this.#scrollCursorIntoView();
         this.#renderRows();
     }

@@ -42,10 +42,10 @@ A new tab opens both panels in the folder chosen by the `fileManager.startFolder
 ## Toolbar
 
 - Parent folder, home folder, project folder (a list when the workspace has several), root (the drive list on Windows).
-- Open this folder in the system file manager.
+- Show the cursor entry in the system file manager.
 - Show or hide hidden files.
 - New folder, new file, rename, copy, move, properties, attributes.
-- Pack, unpack, test archives.
+- Pack, unpack, test archives; open a file as an archive regardless of its extension.
 - Delete; with Shift, permanently.
 - Help (`F1`), favorites and folder history.
 
@@ -107,6 +107,8 @@ The function keys work while a File Manager tab is active; elsewhere VS Code kee
 
 ## Terminal
 
+**Go to Folder in Terminal** in the Explorer and File Manager context menus changes the active terminal's directory and focuses it, creating a terminal if needed. Files target their containing folder. The terminal must be at its shell prompt: running programs are not interrupted.
+
 Ctrl+Enter and Ctrl+double-click type the entry into the terminal that is active or was active last, at its cursor and followed by a space, without pressing Enter: it completes the command already typed there, e.g. `php` or `bash`. The terminal then takes the focus, so the next Enter runs the command there. The project folder of Ctrl+Shift is the workspace folder that holds the entry, the first workspace folder when none does, and the home folder without a workspace; `..` stands for the folder above. A name the shell would read as anything but text — spaces, quotes, `$`, `*`, `;` and the like — is quoted for the shell of the terminal (bash, zsh and other POSIX shells, PowerShell, cmd), and one starting with `-` gets `./` in front, so it is not taken for an option. Ctrl+Alt+Enter is a keybinding of the extension rather than a key of the panel: VS Code gives that key to Replace All of the Search view, and the keybinding keeps it from firing while the File Manager has the focus. Names with control characters are refused, since a line break would run the command line. Inside an archive and in the drive list there is nothing to paste.
 
 ## Drag and drop
@@ -127,15 +129,18 @@ Drag entries to the other panel to move them; hold Ctrl at the drop to copy. Dro
 
 ## Archives
 
-- Zip, tar and tar.gz (`.tgz`) open like folders, read only. Names in old zip files written in the Russian DOS code page (CP866) are shown correctly.
-- **Unpack** extracts whole archives into a folder, optionally into a subfolder named after each archive. Zip files are checked against their stored CRC-32. Entries that would land outside the folder — `..`, absolute paths, links pointing out — are refused.
-- **Pack** creates a zip, tar or tar.gz and checks it afterwards; an archive that fails, is cancelled or does not pass the check is removed. Zip has no links, so links are skipped there.
-- **Test** reads archives without writing anything and lists every damaged entry.
+- ZIP, 7Z, TAR, tar.gz (`.tgz`) and RAR open like folders. Copy selected entries out; ZIP, 7Z and TAR also support copying entries in, creating folders and permanent deletion, with the usual file conflict dialogs.
+- **Open as Archive**, in the toolbar and a file's context menu, detects supported containers by content rather than extension. ZIP-based documents and packages such as XLSX, ODT and APK support the same operations as ZIP. A warning precedes the first modification: changes can invalidate the document structure or digital signature. Nested archives cannot be opened this way.
+- **Unpack** extracts whole archives into a folder, optionally into a subfolder named after each archive. Unsafe paths are refused; extraction through 7-Zip also refuses linked or encrypted entries. Old ZIP filenames in the Russian DOS code page (CP866) retain compatible reading and extraction; updates are refused if 7-Zip cannot preserve their encoding.
+- **Pack** creates a ZIP, TAR or tar.gz and checks it afterwards. **Test** checks archive integrity and reports errors.
+- Archive operations show progress and support cancellation. Updates require space for a complete temporary archive; 7-Zip extraction uses temporary staging, and reading TGZ requires a temporary uncompressed TAR.
+- 7-Zip is bundled; no separate installation is needed. The package includes binaries for all supported platforms and is about 12 MB.
 
 Not supported yet:
 
-- 7z and the formats 7-Zip reads (rar, arj, cab, lzh, iso, tar.bz2, tar.xz and others) — one step that covers most of the archives in use; how it is done is left for a later version;
-- working with archive contents in place: opening, copying or extracting single entries without unpacking the whole archive;
+- writing to TGZ or RAR;
+- moving, renaming, creating files or changing attributes inside archives;
+- opening files inside archives directly in an editor;
 - encrypted, password-protected archives;
 - folders protected by file system encryption (EFS on Windows, fscrypt, eCryptfs and similar).
 

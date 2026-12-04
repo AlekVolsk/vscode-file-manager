@@ -1,0 +1,126 @@
+{
+    "source": "https://github.com/ollm/7zip-bin-full",
+    "tree": "5ea67098a9bf2e32d6a85ef9775a19bf147b6285",
+    "files": [
+        {
+            "path": "linux/arm/7zz",
+            "gitBlob": "9571c43d2fdecfee3f28f91a8831e8798081baa5",
+            "sha256": "bf128028e169d2f496f13036981cbda41679286437a3ce32efcc7fb6641ccabc"
+        },
+        {
+            "path": "linux/arm/License.txt",
+            "gitBlob": "aad6b7a86e47afaa66e56714640d3373790d6d2f",
+            "sha256": "1790374e5352329cedb46ee3808930a88e9ca2f08b82b10fcf5cf605d2c301b1"
+        },
+        {
+            "path": "linux/arm64/7zz",
+            "gitBlob": "defbd77d070883977e6d3d89149e5165ec098e9f",
+            "sha256": "798bf71d3e2c33ae098c32965b9868e1b4ae8bfaeeba9bed06d9eabceffcd1a4"
+        },
+        {
+            "path": "linux/arm64/License.txt",
+            "gitBlob": "aad6b7a86e47afaa66e56714640d3373790d6d2f",
+            "sha256": "1790374e5352329cedb46ee3808930a88e9ca2f08b82b10fcf5cf605d2c301b1"
+        },
+        {
+            "path": "linux/ia32/7zz",
+            "gitBlob": "1f425dd934738aa332c37ba584a44a5b3e32078c",
+            "sha256": "4867dc2b49519f22b49fa811971bf19eef3977ac21bcd3c4e1b6a903c1ff1ee6"
+        },
+        {
+            "path": "linux/ia32/License.txt",
+            "gitBlob": "aad6b7a86e47afaa66e56714640d3373790d6d2f",
+            "sha256": "1790374e5352329cedb46ee3808930a88e9ca2f08b82b10fcf5cf605d2c301b1"
+        },
+        {
+            "path": "linux/x64/7zz",
+            "gitBlob": "3086155440940f3cc1efa39a623a203e4d9e4a1f",
+            "sha256": "f94066e93f9a807547a3bff1021b3ec79d5ea4f57dfead018e9698182ad283b5"
+        },
+        {
+            "path": "linux/x64/License.txt",
+            "gitBlob": "aad6b7a86e47afaa66e56714640d3373790d6d2f",
+            "sha256": "1790374e5352329cedb46ee3808930a88e9ca2f08b82b10fcf5cf605d2c301b1"
+        },
+        {
+            "path": "mac/arm64/7zz",
+            "gitBlob": "9d773847425f52294c0801c24edf69a6e11e07c7",
+            "sha256": "56cf8eb2fdc6f9c0ac5d7a3cd238505814ac8ed6b88a7c64a7e3256036252c60"
+        },
+        {
+            "path": "mac/arm64/License.txt",
+            "gitBlob": "aad6b7a86e47afaa66e56714640d3373790d6d2f",
+            "sha256": "1790374e5352329cedb46ee3808930a88e9ca2f08b82b10fcf5cf605d2c301b1"
+        },
+        {
+            "path": "mac/x64/7zz",
+            "gitBlob": "9d773847425f52294c0801c24edf69a6e11e07c7",
+            "sha256": "56cf8eb2fdc6f9c0ac5d7a3cd238505814ac8ed6b88a7c64a7e3256036252c60"
+        },
+        {
+            "path": "mac/x64/License.txt",
+            "gitBlob": "aad6b7a86e47afaa66e56714640d3373790d6d2f",
+            "sha256": "1790374e5352329cedb46ee3808930a88e9ca2f08b82b10fcf5cf605d2c301b1"
+        },
+        {
+            "path": "win/arm/7z.dll",
+            "gitBlob": "0c1855cda2075dad3b6a591072c7b2ce1abf44c1",
+            "sha256": "7572966d5ca727f6629df0532f5d81f0db76de1169b42a846b66dd858a821e5d"
+        },
+        {
+            "path": "win/arm/7z.exe",
+            "gitBlob": "cff89e690a7c7c62951a4ce83b75b1f7a0aac9c9",
+            "sha256": "090af0b7ce59324b95770b7641c6f1b016d57b645470e00650a0e745a7f068d8"
+        },
+        {
+            "path": "win/arm/License.txt",
+            "gitBlob": "70f1df4a56b0d99131e9de337f41bf9d10989a9c",
+            "sha256": "519ac0a4bded9c18ea02e0afb71f663d8c47373bd9facd3ac96a79f51d77765d"
+        },
+        {
+            "path": "win/arm64/7z.dll",
+            "gitBlob": "9c34236d1e33e798a66bbb5ff5415739ee387aac",
+            "sha256": "61812c2d4ab562c23d1ab0f39d8e591fe5bbf3bf80318652f5bc3e4e9e0c6611"
+        },
+        {
+            "path": "win/arm64/7z.exe",
+            "gitBlob": "895533d48d2c5c75604841d974f57d9e77e77d87",
+            "sha256": "07cf11646461bcd50b81ed015db18af55d9f434126a08f30b8d92c3efaaa744e"
+        },
+        {
+            "path": "win/arm64/License.txt",
+            "gitBlob": "70f1df4a56b0d99131e9de337f41bf9d10989a9c",
+            "sha256": "519ac0a4bded9c18ea02e0afb71f663d8c47373bd9facd3ac96a79f51d77765d"
+        },
+        {
+            "path": "win/ia32/7z.dll",
+            "gitBlob": "366933a275fd580b97734dcb7d486c1ab01ba351",
+            "sha256": "af55cda37bb7c02b9dbc91786e33d2a86095ce83878fe79a820ea9e22ab1e5b1"
+        },
+        {
+            "path": "win/ia32/7z.exe",
+            "gitBlob": "78fed9b1ac6d723feb92d4155d55b4f521c22b86",
+            "sha256": "decacebbb5855e69f70874836c69c90a4f589ea7b13772b90c90bd3c61da0edf"
+        },
+        {
+            "path": "win/ia32/License.txt",
+            "gitBlob": "70f1df4a56b0d99131e9de337f41bf9d10989a9c",
+            "sha256": "519ac0a4bded9c18ea02e0afb71f663d8c47373bd9facd3ac96a79f51d77765d"
+        },
+        {
+            "path": "win/x64/7z.dll",
+            "gitBlob": "ac20fe57bb25341f25bb8e613a88c398e19ebd95",
+            "sha256": "500db9eb17f3c21b729ba41dd02ecfe1823da05028c7e4ba129084cc74cc364e"
+        },
+        {
+            "path": "win/x64/7z.exe",
+            "gitBlob": "f0da834451915c0462850125cd89b1d4cbf9dc5f",
+            "sha256": "dc0493429fe28136fcb177a0e77c9875cbb3b0bff5f2f8eeba4df302e98cef76"
+        },
+        {
+            "path": "win/x64/License.txt",
+            "gitBlob": "70f1df4a56b0d99131e9de337f41bf9d10989a9c",
+            "sha256": "519ac0a4bded9c18ea02e0afb71f663d8c47373bd9facd3ac96a79f51d77765d"
+        }
+    ]
+}

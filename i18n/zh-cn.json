@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "作为归档打开",
+    "error.notArchiveContainer": "该文件不是受支持的归档容器。",
+    "error.openAsArchive": "无法将 {name} 作为归档打开：{reason}",
+    "notice.containerModification": "修改内容可能破坏文档结构或数字签名。",
+    "error.archiveUnsupported": "类型为 {format} 的归档不支持“{operation}”操作。",
+    "notice.archiveRebuild": "处理可能需要足够的空间来存储完整的临时归档。",
     "attributes.archive": "存档",
     "attributes.compressed": "压缩",
     "attributes.encrypted": "加密",
@@ -276,7 +282,7 @@
     "toolbar.projects": "项目文件夹",
     "toolbar.properties": "属性",
     "toolbar.rename": "重命名",
-    "toolbar.reveal": "在系统文件管理器中打开此文件夹",
+    "toolbar.reveal": "在系统文件管理器中显示",
     "toolbar.root": "根目录",
     "toolbar.test": "测试归档",
     "toolbar.unpack": "解压归档",
@@ -292,5 +298,6 @@
     "context.selected": "已选择：{count}",
     "context.copyName": "复制名称",
     "context.copyRelativePath": "复制相对于工作区的路径",
+    "context.goToTerminal": "在终端中转到文件夹",
     "context.copyFullPath": "复制完整路径"
 }

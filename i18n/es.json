@@ -1,4 +1,10 @@
 {
+    "toolbar.openAsArchive": "Abrir como archivo comprimido",
+    "error.notArchiveContainer": "El archivo no es un contenedor comprimido compatible.",
+    "error.openAsArchive": "No se puede abrir {name} como archivo comprimido: {reason}",
+    "notice.containerModification": "Los cambios pueden invalidar la estructura del documento o su firma digital.",
+    "error.archiveUnsupported": "La operación «{operation}» no es compatible con archivos {format}.",
+    "notice.archiveRebuild": "El procesamiento puede requerir espacio para un archivo temporal completo.",
     "attributes.archive": "Archivo",
     "attributes.compressed": "Comprimido",
     "attributes.encrypted": "Cifrado",
@@ -276,7 +282,7 @@
     "toolbar.projects": "Carpetas del proyecto",
     "toolbar.properties": "Propiedades",
     "toolbar.rename": "Cambiar nombre",
-    "toolbar.reveal": "Abrir esta carpeta en el explorador de archivos del sistema",
+    "toolbar.reveal": "Mostrar en el gestor de archivos del sistema",
     "toolbar.root": "Raíz",
     "toolbar.test": "Comprobar archivos comprimidos",
     "toolbar.unpack": "Extraer archivos comprimidos",
@@ -292,5 +298,6 @@
     "context.selected": "Seleccionados: {count}",
     "context.copyName": "Copiar nombre",
     "context.copyRelativePath": "Copiar ruta relativa al espacio de trabajo",
+    "context.goToTerminal": "Ir a la carpeta en el terminal",
     "context.copyFullPath": "Copiar ruta completa"
 }
