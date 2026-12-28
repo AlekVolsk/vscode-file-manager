@@ -2,6 +2,7 @@
 'use strict';
 
 const path = require('path');
+const { Common } = require('./common');
 
 /** @typedef {'posix' | 'powershell' | 'cmd'} ShellKind */
 
@@ -12,14 +13,13 @@ const path = require('path');
  * would run the command line as it stands.
  */
 class TerminalArgument {
-    static #CONTROL = /[\u0000-\u001f\u007f]/;
     /** PowerShell takes the en dash, the em dash and the horizontal bar for "-" */
     static #LEADING_DASH = /^[-–—―]/;
     /** @type {Record<ShellKind, RegExp>} */
     static #PLAIN = {
-        posix: /^[\p{L}\p{N}\p{M}_.\/:@%+,-]+$/u,
-        powershell: /^[\p{L}\p{N}\p{M}_.\/\\:+-]+$/u,
-        cmd: /^[\p{L}\p{N}\p{M}_.\/\\:+-]+$/u,
+        posix: /^[\p{L}\p{N}\p{M}_./:@%+,-]+$/u,
+        powershell: /^[\p{L}\p{N}\p{M}_./\\:+-]+$/u,
+        cmd: /^[\p{L}\p{N}\p{M}_./\\:+-]+$/u,
     };
     /** PowerShell ends a single-quoted string at the typographic single quotes too */
     static #POWERSHELL_QUOTES = /['‘’‚‛]/g;
@@ -32,9 +32,11 @@ class TerminalArgument {
      */
     static shellKind(shell) {
         const name = (shell.split(/[\\/]/).pop() ?? '').toLowerCase().replace(/\.exe$/, '');
+
         if (name === 'pwsh' || name === 'powershell') {
             return 'powershell';
         }
+
         return name === 'cmd' ? 'cmd' : 'posix';
     }
 
@@ -44,20 +46,23 @@ class TerminalArgument {
      * @returns {string | null}  null when the text cannot be passed literally
      */
     static format(text, shellKind) {
-        if (text === '' || TerminalArgument.#CONTROL.test(text)) {
+        if (text === '' || Common.hasC0Control(text) || text.includes('\x7f')) {
             return null;
         }
+
         const argument = TerminalArgument.#LEADING_DASH.test(text) ? `.${path.sep}${text}` : text;
+
         if (TerminalArgument.#PLAIN[shellKind].test(argument)) {
             return argument;
         }
+
         switch (shellKind) {
-            case 'powershell':
-                return `'${argument.replace(TerminalArgument.#POWERSHELL_QUOTES, '$&$&')}'`;
-            case 'cmd':
-                return TerminalArgument.#CMD_UNQUOTABLE.test(argument) ? null : `"${argument}"`;
-            default:
-                return `'${argument.replaceAll("'", "'\\''")}'`;
+        case 'powershell':
+            return `'${argument.replace(TerminalArgument.#POWERSHELL_QUOTES, '$&$&')}'`;
+        case 'cmd':
+            return TerminalArgument.#CMD_UNQUOTABLE.test(argument) ? null : `"${argument}"`;
+        default:
+            return `'${argument.replaceAll("'", "'\\''")}'`;
         }
     }
 }

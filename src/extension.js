@@ -52,21 +52,28 @@ function activate(context) {
  */
 async function moveViewStateToSettings(context) {
     const state = context.globalState.get(Config.GLOBAL_STATE_KEY);
+
     if (!state || typeof state !== 'object') {
         return;
     }
+
     const { fontSizeDelta, hideExtension, ...rest } = /** @type {Record<string, unknown>} */ (state);
+
     if (fontSizeDelta === undefined && hideExtension === undefined) {
         return;
     }
+
     const settings = vscode.workspace.getConfiguration('fileManager');
     const scaleUnset = settings.inspect('tableScale')?.globalValue === undefined;
+
     if (Number.isInteger(fontSizeDelta) && fontSizeDelta !== 0 && scaleUnset) {
         await settings.update('tableScale', fontSizeDelta, vscode.ConfigurationTarget.Global);
     }
+
     if (hideExtension === false && settings.inspect('hideExtensionOnRename')?.globalValue === undefined) {
         await settings.update('hideExtensionOnRename', false, vscode.ConfigurationTarget.Global);
     }
+
     await context.globalState.update(Config.GLOBAL_STATE_KEY, rest);
 }
 

@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "在终端中转到文件夹",
     "command.action": "File Manager 按键操作",
     "command.category": "File Manager",
+    "command.goToTerminal": "在终端中转到文件夹",
     "command.open": "打开 File Manager",
     "command.openLeft": "在文件管理器左侧面板中显示",
     "command.openRight": "在文件管理器右侧面板中显示",

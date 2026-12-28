@@ -65,12 +65,14 @@ class PropertiesReader {
         /** @type {'folder' | 'file' | 'other' | null} */
         let linkTargetKind = null;
         let linkBroken = false;
+
         if (isLink) {
             linkTarget = await fs.promises.readlink(fullPath).catch(() => null);
             const target = await fs.promises.stat(fullPath).catch(() => null);
             linkBroken = target === null;
             linkTargetKind = target ? PropertiesReader.#kindOf(target) : null;
         }
+
         const isWindows = Platform.kind === 'win';
         return {
             name,
@@ -98,6 +100,7 @@ class PropertiesReader {
         if (stats.isDirectory()) {
             return 'folder';
         }
+
         return stats.isFile() ? 'file' : 'other';
     }
 

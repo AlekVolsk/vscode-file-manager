@@ -1,4 +1,5 @@
 // @ts-check
+/* exported PanelView */
 'use strict';
 
 /**
@@ -82,8 +83,10 @@
  * @property {() => void} clearFavorites
  * @property {() => void} clearHistory
  * @property {(path: string, focusName: string | null) => void} navigate
+ * @property {(path: string) => void} submitPath
  * @property {(name: string, asFile?: boolean) => void} openFile
  * @property {(name: string, pathKind: TerminalPathKind) => void} pasteToTerminal
+ * @property {() => void} openFolderInTerminal
  * @property {(names: string[]) => void} countFolderSizes
  * @property {() => void} cancelFolderSizes
  * @property {() => void} activate
@@ -170,7 +173,6 @@ class PanelView {
     #selected = new Set();
     /** @type {Map<string, FolderSize>} */
     #folderSizes = new Map();
-    #active = false;
     #rowHeight = 20;
     /** @type {ReturnType<typeof setTimeout> | null} */
     #errorTimer = null;
@@ -286,22 +288,28 @@ class PanelView {
         if (!state) {
             return;
         }
+
         if (PanelView.#SORT_KEYS.includes(/** @type {SortKey} */ (state.sortKey))) {
             this.#state.sortKey = /** @type {SortKey} */ (state.sortKey);
         }
+
         if (PanelView.#DATE_KINDS.includes(/** @type {DateKind} */ (state.dateKind))) {
             this.#state.dateKind = /** @type {DateKind} */ (state.dateKind);
         }
+
         this.#state.sortDescending = state.sortDescending === true;
         this.#state.sizeMode = state.sizeMode === 'bytes' ? 'bytes' : 'units';
         this.#state.showHidden = state.showHidden !== false;
         this.#state.columnWidths = {};
+
         for (const column of PanelView.#RESIZABLE_COLUMNS) {
             const width = state.columnWidths?.[column];
+
             if (typeof width === 'number' && width >= PanelView.#COLUMN_MIN_CH && width <= PanelView.#COLUMN_MAX_CH) {
                 this.#state.columnWidths[column] = width;
             }
         }
+
         this.#applyStateToControls();
         this.#rebuildRows(this.#currentName());
     }
@@ -310,11 +318,12 @@ class PanelView {
      * @param {boolean} active
      */
     setActive(active) {
-        this.#active = active;
         this.#root.classList.toggle('active', active);
+
         if (active && document.activeElement !== this.#pathInput) {
             this.#viewport.focus({ preventScroll: true });
         }
+
         this.#renderRows();
     }
 
@@ -330,23 +339,26 @@ class PanelView {
         this.#inArchive = listing.archive === true;
         this.#entries = listing.entries;
         const names = new Set(listing.entries.map((entry) => entry.name));
+
         if (listing.isNewFolder) {
             this.#selected.clear();
             this.#folderSizes.clear();
             this.#selectionAnchor = null;
         } else {
             this.#retainNames(this.#selected, names);
+
             for (const name of [...this.#folderSizes.keys()]) {
                 if (!names.has(name)) {
                     this.#folderSizes.delete(name);
                 }
             }
         }
+
         this.#showPath();
         this.#clearError();
         this.#rebuildRows(focusName, listing.isNewFolder ? 0 : previousCursor);
         this.#applyPendingFocus();
-        this.#updateRevealButton();
+        this.#updateActionButtons();
     }
 
     /**
@@ -358,11 +370,18 @@ class PanelView {
         this.#pasteToTerminal(this.#cursor, pathKind);
     }
 
+    openFolderInTerminal() {
+        if (this.canOperate && !this.#inArchive) {
+            this.#callbacks.openFolderInTerminal();
+        }
+    }
+
     /**
      * F4: the file under the cursor in an editor tab, an archive included; folders are left alone.
      */
     openCursorFileInEditor() {
         const row = this.#rows[this.#cursor];
+
         if (row && !row.isDir && !row.isParent && !this.#inArchive) {
             this.#callbacks.openFile(row.name, true);
         }
@@ -377,20 +396,25 @@ class PanelView {
         if (this.#path === null || this.#path === '') {
             return null;
         }
+
         const index = keyboard ? this.#cursor : this.#rowIndexOf(target);
         const row = index === null ? null : this.#rows[index];
         const kind = row ? (row.isParent ? 'parent' : 'entry') : 'current';
+
         if (row && index !== null) {
             if (!this.#selected.has(row.name)) {
                 this.#clearSelection();
+
                 if (!row.isParent) {
                     this.#selected.add(row.name);
                 }
             }
+
             this.#moveCursor(index);
         } else {
             this.#clearSelection();
         }
+
         this.#renderRows();
         const names = kind === 'entry' ? this.#rows.filter((item) => this.#selected.has(item.name))
             .map((item) => item.name) : [];
@@ -420,10 +444,13 @@ class PanelView {
         if (!this.canOperate) {
             return [];
         }
+
         const selected = this.#rows.filter((row) => this.#selected.has(row.name)).map((row) => row.name);
+
         if (selected.length > 0) {
             return selected;
         }
+
         const cursorEntry = this.cursorEntry;
         return cursorEntry ? [cursorEntry.name] : [];
     }
@@ -466,6 +493,7 @@ class PanelView {
         for (const name of names) {
             this.#selected.delete(name);
         }
+
         this.#renderRows();
         this.#renderStatus();
     }
@@ -476,14 +504,18 @@ class PanelView {
 
     #applyPendingFocus() {
         const pending = this.#pendingFocus;
+
         if (!pending) {
             return;
         }
+
         if (Date.now() > pending.until) {
             this.#pendingFocus = null;
             return;
         }
+
         const index = this.#rows.findIndex((row) => row.name === pending.name);
+
         if (index !== -1) {
             this.#pendingFocus = null;
             this.#moveCursor(index);
@@ -497,7 +529,9 @@ class PanelView {
         if (size.path !== this.#path) {
             return;
         }
+
         this.#folderSizes.set(size.name, { bytes: size.bytes, skippedFolders: size.skippedFolders, done: size.done });
+
         if (this.#state.sortKey === 'size' && size.done) {
             this.#rebuildRows(this.#currentName());
         } else {
@@ -513,6 +547,7 @@ class PanelView {
                 this.#folderSizes.delete(name);
             }
         }
+
         this.#renderRows();
         this.#renderStatus();
     }
@@ -525,10 +560,13 @@ class PanelView {
         this.#statusError.textContent = message;
         this.#statusError.title = message;
         this.#root.classList.add('has-error');
+
         if (this.#errorTimer) {
             clearTimeout(this.#errorTimer);
         }
+
         this.#errorTimer = setTimeout(() => this.#clearError(), PanelView.#ERROR_VISIBLE_MS);
+
         if (this.#path !== null) {
             this.#showPath();
         }
@@ -567,62 +605,70 @@ class PanelView {
                 return true;
             }
         }
+
         const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
         const pathKind = PanelView.#terminalPathKind(event);
+
         if (event.key === 'Enter' && (pathKind === 'name' || pathKind === 'project')) {
             this.#pasteToTerminal(this.#cursor, pathKind);
             return true;
         }
+
         if (event.key === 'Enter' && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
             this.#countAllFolderSizes();
             return true;
         }
+
         if (!plain) {
             return false;
         }
+
         const page = Math.max(1, Math.floor(this.#viewport.clientHeight / this.#rowHeight) - 1);
+
         switch (event.key) {
-            case 'ArrowUp':
-                this.#moveCursor(this.#cursor - 1);
+        case 'ArrowUp':
+            this.#moveCursor(this.#cursor - 1);
+            return true;
+        case 'ArrowDown':
+            this.#moveCursor(this.#cursor + 1);
+            return true;
+        case 'PageUp':
+            this.#moveCursor(this.#cursor - page);
+            return true;
+        case 'PageDown':
+            this.#moveCursor(this.#cursor + page);
+            return true;
+        case 'Home':
+            this.#moveCursor(0);
+            return true;
+        case 'End':
+            this.#moveCursor(this.#rows.length - 1);
+            return true;
+        case 'Enter':
+            if (!event.shiftKey) {
+                this.#openRow(this.#rows[this.#cursor]);
                 return true;
-            case 'ArrowDown':
-                this.#moveCursor(this.#cursor + 1);
-                return true;
-            case 'PageUp':
-                this.#moveCursor(this.#cursor - page);
-                return true;
-            case 'PageDown':
-                this.#moveCursor(this.#cursor + page);
-                return true;
-            case 'Home':
-                this.#moveCursor(0);
-                return true;
-            case 'End':
-                this.#moveCursor(this.#rows.length - 1);
-                return true;
-            case 'Enter':
-                if (!event.shiftKey) {
-                    this.#openRow(this.#rows[this.#cursor]);
-                    return true;
-                }
-                return false;
-            case 'Backspace':
-                this.#goToParent();
-                return true;
-            case 'Insert':
-                this.#toggleSelection(this.#cursor);
-                this.#moveCursor(this.#cursor + 1);
-                return true;
-            case ' ':
-                this.#toggleSelectionAndCount();
-                return true;
-            case 'Escape':
-                this.#callbacks.cancelFolderSizes();
-                return true;
-            case 'Delete':
-                this.#callbacks.operation('delete', { shiftKey: event.shiftKey });
-                return true;
+            }
+
+            return false;
+        case 'Backspace':
+            this.#goToParent();
+            return true;
+        case 'Insert':
+            this.#toggleSelection(this.#cursor);
+            this.#moveCursor(this.#cursor + 1);
+            return true;
+        case ' ':
+            this.#toggleSelectionAndCount();
+            return true;
+        case 'Escape':
+            this.#callbacks.cancelFolderSizes();
+            return true;
+        case 'Delete':
+            this.#callbacks.operation('delete', { shiftKey: event.shiftKey });
+            return true;
         }
+
         return false;
     }
 
@@ -631,6 +677,7 @@ class PanelView {
         this.#query('.toolbar').addEventListener('click', (event) => {
             const target = /** @type {HTMLElement} */ (event.target);
             const button = /** @type {HTMLElement | null} */ (target.closest('[data-action]'));
+
             if (button?.dataset.operation) {
                 this.#callbacks.operation(
                     /** @type {OperationAction} */ (button.dataset.operation),
@@ -644,12 +691,13 @@ class PanelView {
         this.#pathInput.addEventListener('keydown', (event) => {
             if (event.key === 'Enter') {
                 event.preventDefault();
-                this.#navigate(this.#pathInput.value, null);
+                this.#navigate(this.#pathInput.value, null, true);
                 this.#viewport.focus();
             } else if (event.key === 'Escape') {
                 event.preventDefault();
                 this.#viewport.focus();
             }
+
             event.stopPropagation();
         });
         this.#pathInput.addEventListener('blur', () => {
@@ -658,10 +706,13 @@ class PanelView {
         });
         this.#header.addEventListener('click', (event) => {
             const target = /** @type {HTMLElement} */ (event.target);
+
             if (target.closest('select, button, .column-grip')) {
                 return;
             }
+
             const cell = /** @type {HTMLElement | null} */ (target.closest('[data-sort]'));
+
             if (cell) {
                 this.#sortBy(/** @type {SortKey} */ (cell.dataset.sort));
             }
@@ -704,16 +755,20 @@ class PanelView {
         if (event.button !== 0) {
             return;
         }
+
         const target = /** @type {HTMLElement} */ (event.target);
         const index = this.#rowIndexOf(target);
+
         if (index === null) {
             return;
         }
+
         event.preventDefault();
         this.#viewport.focus({ preventScroll: true });
         this.#detectTerminalDoubleClick(event, index);
         const toggleKey = Keys.command(event);
         const onSelectableIcon = target.closest('.icon') !== null && PanelView.#isSelectable(this.#rows[index]);
+
         if (onSelectableIcon || (toggleKey && !event.shiftKey)) {
             const now = Date.now();
             const isDoubleClick = !toggleKey && !event.shiftKey && this.#lastRowClick !== null
@@ -722,20 +777,24 @@ class PanelView {
             this.#lastRowClick = toggleKey || event.shiftKey || isDoubleClick ? null : { index, at: now };
             this.#selectionAnchor = this.#rows[index]?.name ?? null;
             this.#moveCursor(index);
+
             if (isDoubleClick) {
                 this.#clearSelection();
                 this.#openRow(this.#rows[index]);
             } else {
                 this.#toggleSelection(index);
             }
+
             return;
         }
+
         if (event.shiftKey) {
             this.#lastRowClick = null;
             this.#selectRange(index, toggleKey);
             this.#moveCursor(index);
             return;
         }
+
         const row = this.#rows[index];
         this.#selectionAnchor = row?.name ?? null;
         const pressedSelected = row !== undefined && this.#selected.has(row.name);
@@ -743,15 +802,18 @@ class PanelView {
             ? (pressedSelected ? this.operationNames : [row.name])
             : [];
         this.#clearSelectionOnRelease = pressedSelected;
+
         if (!pressedSelected) {
             this.#clearSelection();
         }
+
         const now = Date.now();
         const isDoubleClick = this.#lastRowClick !== null
             && this.#lastRowClick.index === index
             && now - this.#lastRowClick.at <= PanelView.#DOUBLE_CLICK_MS;
         this.#lastRowClick = isDoubleClick ? null : { index, at: now };
         this.#moveCursor(index);
+
         if (isDoubleClick) {
             this.#clearSelectionOnRelease = false;
             this.#openRow(row);
@@ -773,6 +835,7 @@ class PanelView {
         const isDoubleClick = pathKind !== null && first !== null && first.index === index
             && first.pathKind === pathKind && at - first.at <= PanelView.#DOUBLE_CLICK_MS;
         this.#lastTerminalClick = pathKind === null || isDoubleClick ? null : { index, pathKind, at };
+
         if (isDoubleClick) {
             this.#pasteToTerminal(index, pathKind);
         }
@@ -788,9 +851,11 @@ class PanelView {
         if (!Keys.command(event) || Keys.unused(event) || (event.shiftKey && event.altKey)) {
             return null;
         }
+
         if (event.altKey) {
             return 'absolute';
         }
+
         return event.shiftKey ? 'project' : 'name';
     }
 
@@ -800,6 +865,7 @@ class PanelView {
      */
     #pasteToTerminal(index, pathKind) {
         const row = this.#rows[index];
+
         if (row && this.canOperate) {
             this.#callbacks.pasteToTerminal(row.name, pathKind);
         }
@@ -834,14 +900,17 @@ class PanelView {
         if (!this.canOperate) {
             return null;
         }
+
         const element = document.elementFromPoint(clientX, clientY);
         const rowElement = /** @type {HTMLElement | null} */ (element?.closest('.row') ?? null);
         const row = rowElement && this.#rowsLayer.contains(rowElement)
             ? this.#rows[Number(rowElement.dataset.index)]
             : null;
+
         if (row && row.isDir && !row.isParent && !row.entry?.drive) {
             return { path: this.#childPath(row.name), folderName: row.name };
         }
+
         return { path: /** @type {string} */ (this.#path), folderName: null };
     }
 
@@ -851,9 +920,11 @@ class PanelView {
     showDropTarget(target) {
         const folderName = target?.folderName ?? null;
         const wholePanel = target !== null && folderName === null;
+
         if (folderName === this.#dropFolderName && wholePanel === this.#root.classList.contains('drop-panel')) {
             return;
         }
+
         this.#dropFolderName = folderName;
         this.#root.classList.toggle('drop-panel', wholePanel);
         this.#renderRows();
@@ -864,48 +935,56 @@ class PanelView {
      */
     #runToolbarAction(action) {
         switch (action) {
-            case 'parent':
-                this.#goToParent();
-                break;
-            case 'neighbor':
-                this.#callbacks.neighbor();
-                break;
-            case 'mounts':
-                this.#navigate('/mnt', null);
-                break;
-            case 'home':
-                this.#navigate(this.#platform.home, null);
-                break;
-            case 'project':
-                this.#openProjectFolder();
-                return;
-            case 'openAsArchive': {
-                const entry = this.cursorEntry;
-                if (!this.#inArchive && entry && !entry.isDir) this.#callbacks.openAsArchive(entry.name);
-                break;
+        case 'parent':
+            this.#goToParent();
+            break;
+        case 'neighbor':
+            this.#callbacks.neighbor();
+            break;
+        case 'mounts':
+            this.#navigate('/mnt', null);
+            break;
+        case 'home':
+            this.#navigate(this.#platform.home, null);
+            break;
+        case 'project':
+            this.#openProjectFolder();
+            return;
+        case 'openAsArchive': {
+            const entry = this.cursorEntry;
+
+            if (!this.#inArchive && entry && !entry.isDir) {
+                this.#callbacks.openAsArchive(entry.name);
             }
-            case 'reveal':
-                this.#callbacks.revealInOs(this.#currentName());
-                break;
-            case 'favorites':
-                this.#openFavorites();
-                break;
-            case 'history':
-                this.#openHistory();
-                return;
-            case 'help':
-                this.#callbacks.help();
-                return;
-            case 'root':
-                this.#navigate(this.#platform.kind === 'win' ? '' : '/', null);
-                break;
-            case 'hidden':
-                this.#state.showHidden = !this.#state.showHidden;
-                this.#applyStateToControls();
-                this.#rebuildRows(this.#currentName());
-                this.#callbacks.viewStateChanged();
-                break;
+
+            break;
         }
+        case 'reveal':
+            this.#callbacks.revealInOs(this.#currentName());
+            break;
+        case 'terminalFolder':
+            this.openFolderInTerminal();
+            return;
+        case 'favorites':
+            this.#openFavorites();
+            break;
+        case 'history':
+            this.#openHistory();
+            return;
+        case 'help':
+            this.#callbacks.help();
+            return;
+        case 'root':
+            this.#navigate(this.#platform.kind === 'win' ? '' : '/', null);
+            break;
+        case 'hidden':
+            this.#state.showHidden = !this.#state.showHidden;
+            this.#applyStateToControls();
+            this.#rebuildRows(this.#currentName());
+            this.#callbacks.viewStateChanged();
+            break;
+        }
+
         this.#viewport.focus();
     }
 
@@ -914,14 +993,17 @@ class PanelView {
      */
     setRevealAvailable(available) {
         this.#revealAvailable = available;
-        this.#updateRevealButton();
+        this.#updateActionButtons();
     }
 
-    #updateRevealButton() {
+    #updateActionButtons() {
         this.#query('[data-action="reveal"]').toggleAttribute('disabled', !this.#revealAvailable || !this.canOperate);
+        this.#query('[data-action="terminalFolder"]').toggleAttribute('disabled', !this.canOperate || this.#inArchive);
+
         for (const button of this.#root.querySelectorAll('[data-operation]')) {
             button.toggleAttribute('disabled', !this.canOperate);
         }
+
         this.#query('[data-action="openAsArchive"]').toggleAttribute('disabled',
             this.#inArchive || !this.canOperate || !this.cursorEntry || this.cursorEntry.isDir);
         this.#root.classList.toggle('in-archive', this.#inArchive);
@@ -949,13 +1031,16 @@ class PanelView {
             this.#viewport.focus();
             return;
         }
+
         if (this.#workspaceFolders.length === 0 || this.#menu) {
             this.#closeMenu();
             return;
         }
+
         const button = this.#query('[data-action="project"]');
         const menu = document.createElement('div');
         menu.className = 'menu';
+
         for (const folder of this.#workspaceFolders) {
             const item = document.createElement('button');
             item.type = 'button';
@@ -970,6 +1055,7 @@ class PanelView {
             });
             menu.appendChild(item);
         }
+
         const panelBounds = this.#root.getBoundingClientRect();
         const buttonBounds = button.getBoundingClientRect();
         menu.style.left = `${buttonBounds.left - panelBounds.left}px`;
@@ -978,6 +1064,7 @@ class PanelView {
         this.#menu = menu;
         const closeOnOutsideClick = (/** @type {MouseEvent} */ event) => {
             const target = /** @type {Node} */ (event.target);
+
             if (!menu.contains(target) && !button.contains(target)) {
                 this.#closeMenu();
             }
@@ -989,6 +1076,7 @@ class PanelView {
     /** @param {string[]} entries */
     setHistory(entries) {
         this.#history = entries;
+
         if (this.#menu?.classList.contains('history-menu') && !this.#menu.classList.contains('favorites-menu')) {
             this.#closeMenu();
             this.#openHistory();
@@ -998,6 +1086,7 @@ class PanelView {
     /** @param {string[]} entries */
     setFavorites(entries) {
         this.#favorites = entries;
+
         if (this.#menu?.classList.contains('favorites-menu')) {
             this.#closeMenu();
             this.#openFavorites();
@@ -1009,11 +1098,13 @@ class PanelView {
             this.#closeMenu();
             return;
         }
+
         const menu = document.createElement('div');
         menu.className = 'menu history-menu favorites-menu';
         const list = document.createElement('div');
         list.className = 'history-list';
         menu.appendChild(list);
+
         for (const folder of this.#favorites) {
             const item = document.createElement('button');
             item.className = 'menu-item';
@@ -1026,12 +1117,14 @@ class PanelView {
             });
             list.appendChild(item);
         }
+
         if (this.#favorites.length === 0) {
             const empty = document.createElement('div');
             empty.className = 'favorites-empty';
             empty.textContent = I18n.t('favorites.empty');
             list.appendChild(empty);
         }
+
         const footer = document.createElement('div');
         footer.className = 'favorites-footer';
         const add = document.createElement('button');
@@ -1065,6 +1158,7 @@ class PanelView {
             this.#closeMenu();
             return;
         }
+
         const button = this.#query('[data-action="history"]');
         const menu = document.createElement('div');
         menu.className = 'menu history-menu';
@@ -1076,6 +1170,7 @@ class PanelView {
         const list = document.createElement('div');
         list.className = 'history-list';
         menu.appendChild(list);
+
         for (const folder of this.#history) {
             const item = document.createElement('button');
             item.className = 'menu-item';
@@ -1088,6 +1183,7 @@ class PanelView {
             });
             list.appendChild(item);
         }
+
         menu.appendChild(clear);
         const bounds = this.#root.getBoundingClientRect();
         menu.style.top = `${button.getBoundingClientRect().bottom - bounds.top}px`;
@@ -1095,6 +1191,7 @@ class PanelView {
         this.#menu = menu;
         const outside = (/** @type {MouseEvent} */ event) => {
             const target = /** @type {Node} */ (event.target);
+
             if (!menu.contains(target) && !button.contains(target)) {
                 this.#closeMenu();
             }
@@ -1106,6 +1203,7 @@ class PanelView {
     #closeMenu() {
         this.#menu?.remove();
         this.#menu = null;
+
         if (this.#closeMenuListener) {
             document.removeEventListener('mousedown', this.#closeMenuListener, true);
             this.#closeMenuListener = null;
@@ -1122,6 +1220,7 @@ class PanelView {
             this.#state.sortKey = key;
             this.#state.sortDescending = key === 'date';
         }
+
         this.#applyStateToControls();
         this.#rebuildRows(this.#currentName());
         this.#callbacks.viewStateChanged();
@@ -1133,9 +1232,11 @@ class PanelView {
      */
     #rebuildRows(focusName, fallbackIndex = this.#cursor) {
         const visible = this.#state.showHidden ? this.#entries : this.#entries.filter((entry) => !entry.hidden);
+
         if (!this.#state.showHidden) {
             this.#retainNames(this.#selected, new Set(visible.map((entry) => entry.name)));
         }
+
         /** @type {Row[]} */
         const rows = visible.map((entry) => {
             const { base, extension } = entry.drive
@@ -1144,9 +1245,11 @@ class PanelView {
             return { name: entry.name, isParent: false, isDir: entry.isDir, base, extension, entry };
         });
         rows.sort((a, b) => this.#compareRows(a, b));
+
         if (this.#parent !== null) {
             rows.unshift({ name: '..', isParent: true, isDir: true, base: '..', extension: '', entry: null });
         }
+
         this.#rows = rows;
         const focusIndex = focusName === null ? -1 : rows.findIndex((row) => row.name === focusName);
         const clampedFallback = Math.min(Math.max(0, fallbackIndex), Math.max(0, rows.length - 1));
@@ -1165,10 +1268,12 @@ class PanelView {
     #fitColumnWidths() {
         let extensionLength = 0;
         let sizeLength = 0;
+
         for (const row of this.#rows) {
             extensionLength = Math.max(extensionLength, row.extension.length);
             sizeLength = Math.max(sizeLength, this.#sizeText(row).length);
         }
+
         const sortMark = (/** @type {SortKey} */ key) => (
             this.#state.sortKey === key ? PanelView.#SORT_MARK_LENGTH : 0
         );
@@ -1182,6 +1287,7 @@ class PanelView {
             date: manual.date ?? PanelView.#DATE_DEFAULT_CH,
             attrs: manual.attrs ?? PanelView.#ATTRIBUTES_DEFAULT_CH,
         };
+
         for (const column of PanelView.#RESIZABLE_COLUMNS) {
             this.#root.style.setProperty(
                 PanelView.#widthProperty(column),
@@ -1200,9 +1306,11 @@ class PanelView {
         let drag = null;
         this.#header.addEventListener('pointerdown', (event) => {
             const grip = PanelView.#gripOf(event);
+
             if (!grip || event.button !== 0) {
                 return;
             }
+
             event.preventDefault();
             event.stopPropagation();
             const column = /** @type {ResizableColumn} */ (grip.dataset.resizes);
@@ -1225,6 +1333,7 @@ class PanelView {
             if (!drag) {
                 return;
             }
+
             const widthPx = drag.startPx + drag.direction * (event.clientX - drag.startX);
             const contentCh = (widthPx - PanelView.#COLUMN_EXTRA_PX) / drag.pxPerCh - PanelView.#CELL_PADDING_CH;
             const clamped = Math.min(PanelView.#COLUMN_MAX_CH, Math.max(PanelView.#COLUMN_MIN_CH, contentCh));
@@ -1235,11 +1344,14 @@ class PanelView {
             if (!drag) {
                 return;
             }
+
             drag = null;
             const grip = /** @type {HTMLElement} */ (event.target);
+
             if (grip.hasPointerCapture?.(event.pointerId)) {
                 grip.releasePointerCapture(event.pointerId);
             }
+
             grip.classList.remove('dragging');
             this.#callbacks.viewStateChanged();
         };
@@ -1247,9 +1359,11 @@ class PanelView {
         this.#header.addEventListener('pointercancel', finish);
         this.#header.addEventListener('dblclick', (event) => {
             const grip = PanelView.#gripOf(event);
+
             if (!grip) {
                 return;
             }
+
             delete this.#state.columnWidths[/** @type {ResizableColumn} */ (grip.dataset.resizes)];
             this.#fitColumnWidths();
             this.#callbacks.viewStateChanged();
@@ -1282,23 +1396,26 @@ class PanelView {
         if (a.isDir !== b.isDir) {
             return a.isDir ? -1 : 1;
         }
+
         const direction = this.#state.sortDescending ? -1 : 1;
         const byName = PanelView.#COLLATOR.compare(a.name, b.name);
         let result = 0;
+
         switch (this.#state.sortKey) {
-            case 'ext':
-                result = PanelView.#COLLATOR.compare(a.extension, b.extension);
-                break;
-            case 'size':
-                result = this.#sortableSize(a) - this.#sortableSize(b);
-                break;
-            case 'date':
-                result = (a.entry?.[this.#state.dateKind] ?? -1) - (b.entry?.[this.#state.dateKind] ?? -1);
-                break;
-            case 'attrs':
-                result = this.#attributesText(a).localeCompare(this.#attributesText(b));
-                break;
+        case 'ext':
+            result = PanelView.#COLLATOR.compare(a.extension, b.extension);
+            break;
+        case 'size':
+            result = this.#sortableSize(a) - this.#sortableSize(b);
+            break;
+        case 'date':
+            result = (a.entry?.[this.#state.dateKind] ?? -1) - (b.entry?.[this.#state.dateKind] ?? -1);
+            break;
+        case 'attrs':
+            result = this.#attributesText(a).localeCompare(this.#attributesText(b));
+            break;
         }
+
         return (result || byName) * direction;
     }
 
@@ -1310,6 +1427,7 @@ class PanelView {
         if (row.isDir && !row.entry?.drive) {
             return this.#folderSizes.get(row.name)?.bytes ?? -1;
         }
+
         return row.entry?.size ?? -1;
     }
 
@@ -1321,9 +1439,11 @@ class PanelView {
         const last = Math.min(this.#rows.length, first + Math.ceil(height / this.#rowHeight) + 1);
         this.#rowsLayer.style.transform = `translateY(${first * this.#rowHeight}px)`;
         const fragment = document.createDocumentFragment();
+
         for (let index = first; index < last; index++) {
             fragment.appendChild(this.#renderRow(this.#rows[index], index));
         }
+
         this.#rowsLayer.replaceChildren(fragment);
     }
 
@@ -1371,17 +1491,22 @@ class PanelView {
         if (row.isParent) {
             return '';
         }
+
         if (row.entry?.drive) {
             return row.entry.size === null ? '' : Format.size(row.entry.size, this.#state.sizeMode);
         }
+
         if (row.isDir) {
             const size = this.#folderSizes.get(row.name);
+
             if (!size) {
                 return '<dir>';
             }
+
             const text = Format.size(size.bytes, this.#state.sizeMode);
             return size.done && size.skippedFolders > 0 ? `≥${text}` : text;
         }
+
         const fileSize = row.entry?.size;
         return fileSize === null || fileSize === undefined ? '' : Format.size(fileSize, this.#state.sizeMode);
     }
@@ -1395,6 +1520,7 @@ class PanelView {
             const free = row.entry.drive.free;
             return free === null ? '' : I18n.t('panel.free', { size: Format.size(free, 'units') });
         }
+
         return row.entry ? Format.date(row.entry[this.#state.dateKind]) : '';
     }
 
@@ -1404,12 +1530,15 @@ class PanelView {
      */
     #attributesText(row) {
         const entry = row.entry;
+
         if (!entry || entry.drive) {
             return '';
         }
+
         if (entry.winAttributes !== null) {
             return Format.windowsAttributes(entry.winAttributes);
         }
+
         return entry.mode !== null ? Format.posixAttributes(entry.mode) : '';
     }
 
@@ -1420,20 +1549,25 @@ class PanelView {
         let selectedFiles = 0;
         let totalBytes = 0;
         let selectedBytes = 0;
+
         for (const row of this.#rows) {
             if (row.isParent || row.entry?.drive) {
                 continue;
             }
+
             const bytes = row.isDir ? (this.#folderSizes.get(row.name)?.bytes ?? 0) : (row.entry?.size ?? 0);
             const selected = this.#selected.has(row.name);
             totalBytes += bytes;
+
             if (row.isDir) {
                 folders++;
             } else {
                 files++;
             }
+
             if (selected) {
                 selectedBytes += bytes;
+
                 if (row.isDir) {
                     selectedFolders++;
                 } else {
@@ -1441,6 +1575,7 @@ class PanelView {
                 }
             }
         }
+
         this.#statusCounts.textContent = I18n.t('panel.status', { selectedFolders, folders, selectedFiles, files });
         const mode = this.#state.sizeMode;
         this.#statusSizes.textContent = `${Format.size(selectedBytes, mode)} / ${Format.size(totalBytes, mode)}`;
@@ -1453,8 +1588,9 @@ class PanelView {
         if (this.#rows.length === 0) {
             return;
         }
+
         this.#cursor = Math.min(Math.max(0, index), this.#rows.length - 1);
-        this.#updateRevealButton();
+        this.#updateActionButtons();
         this.#scrollCursorIntoView();
         this.#renderRows();
     }
@@ -1462,6 +1598,7 @@ class PanelView {
     #scrollCursorIntoView() {
         const top = this.#cursor * this.#rowHeight;
         const bottom = top + this.#rowHeight;
+
         if (top < this.#viewport.scrollTop) {
             this.#viewport.scrollTop = top;
         } else if (bottom > this.#viewport.scrollTop + this.#viewport.clientHeight) {
@@ -1474,14 +1611,17 @@ class PanelView {
      */
     #toggleSelection(index) {
         const row = this.#rows[index];
+
         if (!PanelView.#isSelectable(row)) {
             return;
         }
+
         if (this.#selected.has(row.name)) {
             this.#selected.delete(row.name);
         } else {
             this.#selected.add(row.name);
         }
+
         this.#renderRows();
         this.#renderStatus();
     }
@@ -1496,14 +1636,17 @@ class PanelView {
             : this.#rows.findIndex((row) => row.name === this.#selectionAnchor);
         const from = Math.min(anchorIndex === -1 ? this.#cursor : anchorIndex, index);
         const to = Math.max(anchorIndex === -1 ? this.#cursor : anchorIndex, index);
+
         if (!additive) {
             this.#selected.clear();
         }
+
         for (let i = from; i <= to; i++) {
             if (PanelView.#isSelectable(this.#rows[i])) {
                 this.#selected.add(this.#rows[i].name);
             }
         }
+
         this.#renderRows();
         this.#renderStatus();
     }
@@ -1512,6 +1655,7 @@ class PanelView {
         if (this.#selected.size === 0) {
             return;
         }
+
         this.#selected.clear();
         this.#renderRows();
         this.#renderStatus();
@@ -1524,10 +1668,13 @@ class PanelView {
 
     #toggleSelectionAndCount() {
         const row = this.#rows[this.#cursor];
+
         if (!row) {
             return;
         }
+
         this.#toggleSelection(this.#cursor);
+
         if (this.#selected.has(row.name) && row.isDir && !row.isParent && !row.entry?.drive) {
             this.#callbacks.countFolderSizes([row.name]);
         }
@@ -1537,6 +1684,7 @@ class PanelView {
         const names = this.#rows
             .filter((row) => row.isDir && !row.isParent && !row.entry?.drive)
             .map((row) => row.name);
+
         if (names.length > 0) {
             this.#callbacks.countFolderSizes(names);
         }
@@ -1549,6 +1697,7 @@ class PanelView {
         if (!row || this.#path === null) {
             return;
         }
+
         if (row.isParent) {
             this.#goToParent();
         } else if (row.entry?.drive) {
@@ -1612,6 +1761,7 @@ class PanelView {
     #onBreadcrumbClick(event) {
         const target = /** @type {HTMLElement} */ (event.target);
         const segment = /** @type {HTMLElement | null} */ (target.closest('.crumb'));
+
         if (!segment) {
             this.#root.classList.add('editing-path');
             this.#pathInput.value = this.#path ?? '';
@@ -1619,29 +1769,39 @@ class PanelView {
             this.#pathInput.select();
             return;
         }
+
         const targetPath = String(segment.dataset.path);
+
         if (targetPath !== this.#path) {
             this.#navigate(targetPath, segment.dataset.child ?? null);
         }
+
         this.#viewport.focus();
     }
 
     /**
-     * Every navigation of the panel: the path shows the target at once, and a spinner covers the list when the
-     * answer takes longer than LOADING_DELAY_MS. The listing or the error that answers it removes both.
+     * Navigation previews known paths and shows a spinner while awaiting a listing or an error.
      * @param {string} target
      * @param {string | null} focusName
+     * @param {boolean} [typed]
      */
-    #navigate(target, focusName) {
+    #navigate(target, focusName, typed = false) {
         this.#stopLoading();
-        if (this.#looksAbsolute(target)) {
+
+        if (!typed && this.#looksAbsolute(target)) {
             this.#showPath(target);
         }
+
         this.#loadingTimer = setTimeout(() => {
             this.#loadingTimer = null;
             this.#root.classList.add('loading');
         }, PanelView.#LOADING_DELAY_MS);
-        this.#callbacks.navigate(target, focusName);
+
+        if (typed) {
+            this.#callbacks.submitPath(target);
+        } else {
+            this.#callbacks.navigate(target, focusName);
+        }
     }
 
     #stopLoading() {
@@ -1649,6 +1809,7 @@ class PanelView {
             clearTimeout(this.#loadingTimer);
             this.#loadingTimer = null;
         }
+
         this.#root.classList.remove('loading');
         this.#loadingText.textContent = '';
     }
@@ -1678,14 +1839,17 @@ class PanelView {
                 separator.textContent = segment.separatorBefore;
                 fragment.appendChild(separator);
             }
+
             const crumb = document.createElement('span');
             crumb.className = 'crumb';
             crumb.textContent = segment.label;
             crumb.dataset.path = segment.path;
             const child = segments[index + 1];
+
             if (child) {
                 crumb.dataset.child = child.label;
             }
+
             fragment.appendChild(crumb);
         });
         this.#breadcrumbs.replaceChildren(fragment);
@@ -1697,6 +1861,7 @@ class PanelView {
             clearTimeout(this.#errorTimer);
             this.#errorTimer = null;
         }
+
         this.#statusError.textContent = '';
         this.#root.classList.remove('has-error');
     }
@@ -1709,6 +1874,7 @@ class PanelView {
         this.#sizeModeButton.title = this.#state.sizeMode === 'units'
             ? I18n.t('size.toBytes')
             : I18n.t('size.toUnits');
+
         for (const cell of this.#header.querySelectorAll('[data-sort]')) {
             const element = /** @type {HTMLElement} */ (cell);
             const sorted = element.dataset.sort === this.#state.sortKey;

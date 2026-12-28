@@ -1,4 +1,5 @@
 // @ts-check
+/* exported ToolbarView */
 'use strict';
 
 /**
@@ -13,7 +14,7 @@
 
 /**
  * The toolbar of a panel. Buttons that do not fit the panel's width go, from the end, into the "⋯" menu; the
- * help, favorites and history buttons stay at the right edge. Menu entries press hidden buttons to reuse their handlers.
+ * help, favorites and history buttons stay at the right edge. Menu entries reuse the hidden buttons' handlers.
  */
 class ToolbarView {
     /** @type {ToolbarItem[]} */
@@ -71,6 +72,13 @@ class ToolbarView {
             titleKey: 'toolbar.properties',
             shortcut: 'F3',
         },
+        {
+            action: 'terminalFolder',
+            icon: SvgIcons.TERMINAL,
+            titleKey: 'context.goToTerminal',
+            shortcut: 'F12',
+            disabled: true,
+        },
     ];
 
     #element;
@@ -89,19 +97,23 @@ class ToolbarView {
         this.#element.className = 'toolbar';
         this.#items = document.createElement('div');
         this.#items.className = 'toolbar-items';
+
         for (const item of ToolbarView.#ITEMS) {
             if (item.action === 'home') {
                 this.#items.appendChild(ToolbarView.#button({
                     action: 'neighbor', icon: SvgIcons.NEIGHBOR, titleKey: 'toolbar.neighbor',
                 }));
             }
+
             if (isWsl && item.action === 'home') {
                 this.#items.appendChild(ToolbarView.#button({
                     action: 'mounts', icon: SvgIcons.MOUNTS, titleKey: 'toolbar.mounts',
                 }));
             }
+
             this.#items.appendChild(item.action ? ToolbarView.#button(item) : ToolbarView.#separator());
         }
+
         const end = document.createElement('div');
         end.className = 'toolbar-end';
         this.#more = ToolbarView.#button({ action: 'more', icon: SvgIcons.MORE, titleKey: 'toolbar.more' });
@@ -141,6 +153,7 @@ class ToolbarView {
      */
     setVisibility(visibility) {
         this.#element.hidden = visibility.toolbar === false;
+
         for (const button of this.#element.querySelectorAll('button')) {
             const action = button.dataset.action;
             const operation = button.dataset.operation;
@@ -154,6 +167,7 @@ class ToolbarView {
                             : action === 'favorites' ? 'favorites' : 'navigation';
             button.dataset.visibilityHidden = String(action !== 'more' && visibility[group] === false);
         }
+
         this.fit();
     }
 
@@ -163,19 +177,26 @@ class ToolbarView {
     fit() {
         this.#closeMenu();
         const all = /** @type {HTMLElement[]} */ ([...this.#items.children]);
+
         for (const child of all) {
             child.hidden = child.dataset.visibilityHidden === 'true';
         }
+
         for (const button of this.#element.querySelectorAll('button')) {
             button.hidden = button.dataset.visibilityHidden === 'true';
         }
+
         const children = all.filter((child) => child.dataset.visibilityHidden !== 'true');
+
         for (const child of children) {
             child.hidden = false;
         }
+
         let hasButton = false;
+
         for (let index = 0; index < children.length; index++) {
             const child = children[index];
+
             if (child.tagName === 'BUTTON') {
                 hasButton = true;
             } else {
@@ -183,19 +204,25 @@ class ToolbarView {
                 hasButton = false;
             }
         }
+
         this.#more.hidden = false;
+
         if (this.#element.getBoundingClientRect().width === 0) {
             return;
         }
+
         let last = children.length - 1;
+
         while (last >= 0 && this.#items.scrollWidth > this.#items.clientWidth) {
             children[last].hidden = true;
             last--;
         }
+
         while (last >= 0 && children[last].classList.contains('toolbar-separator')) {
             children[last].hidden = true;
             last--;
         }
+
         this.#more.hidden = !children.some((child) => child.hidden && child.tagName === 'BUTTON');
     }
 
@@ -204,9 +231,12 @@ class ToolbarView {
             this.#closeMenu();
             return;
         }
+
         const menu = document.createElement('div');
         menu.className = 'menu toolbar-menu';
-        const hiddenButtons = [...this.#items.querySelectorAll('button')].filter((button) => button.hidden && button.dataset.visibilityHidden !== 'true');
+        const hiddenButtons = [...this.#items.querySelectorAll('button')]
+            .filter((button) => button.hidden && button.dataset.visibilityHidden !== 'true');
+
         for (const button of hiddenButtons) {
             const entry = document.createElement('button');
             entry.type = 'button';
@@ -225,6 +255,7 @@ class ToolbarView {
             });
             menu.appendChild(entry);
         }
+
         const panel = /** @type {HTMLElement} */ (this.#element.closest('.panel'));
         const panelBounds = panel.getBoundingClientRect();
         const moreBounds = this.#more.getBoundingClientRect();
@@ -234,6 +265,7 @@ class ToolbarView {
         this.#menu = menu;
         this.#closeListener = (event) => {
             const target = /** @type {Node} */ (event.target);
+
             if (!menu.contains(target) && !this.#more.contains(target)) {
                 this.#closeMenu();
             }
@@ -244,6 +276,7 @@ class ToolbarView {
     #closeMenu() {
         this.#menu?.remove();
         this.#menu = null;
+
         if (this.#closeListener) {
             document.removeEventListener('mousedown', this.#closeListener, true);
             this.#closeListener = null;
@@ -259,9 +292,11 @@ class ToolbarView {
         button.type = 'button';
         button.tabIndex = -1;
         button.dataset.action = item.action;
+
         if (item.operation) {
             button.dataset.operation = item.operation;
         }
+
         button.disabled = item.disabled === true;
         const title = item.titleKey ? I18n.t(item.titleKey) : '';
         button.title = item.shortcut ? `${title} (${Keys.label(item.shortcut)})` : title;

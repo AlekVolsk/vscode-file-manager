@@ -25,10 +25,13 @@ class ArchiveCatalog {
             });
             return listing;
         }
+
         const listing = new ArchiveListing();
+
         for (const entry of await new SevenZipEngine().list(file, { cancellation })) {
             listing.add(entry);
         }
+
         return listing;
     }
 }

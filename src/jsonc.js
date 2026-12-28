@@ -18,8 +18,10 @@ class Jsonc {
     static #stripComments(text) {
         let result = '';
         let i = 0;
+
         while (i < text.length) {
             const char = text[i];
+
             if (char === '"') {
                 const end = Jsonc.#stringEnd(text, i);
                 result += text.slice(i, end);
@@ -36,6 +38,7 @@ class Jsonc {
                 i++;
             }
         }
+
         return result;
     }
 
@@ -46,27 +49,34 @@ class Jsonc {
     static #stripTrailingCommas(text) {
         let result = '';
         let i = 0;
+
         while (i < text.length) {
             const char = text[i];
+
             if (char === '"') {
                 const end = Jsonc.#stringEnd(text, i);
                 result += text.slice(i, end);
                 i = end;
                 continue;
             }
+
             if (char === ',') {
                 let next = i + 1;
+
                 while (next < text.length && /\s/.test(text[next])) {
                     next++;
                 }
+
                 if (text[next] === '}' || text[next] === ']') {
                     i++;
                     continue;
                 }
             }
+
             result += char;
             i++;
         }
+
         return result;
     }
 
@@ -78,9 +88,11 @@ class Jsonc {
      */
     static #stringEnd(text, start) {
         let i = start + 1;
+
         while (i < text.length && text[i] !== '"') {
             i += text[i] === '\\' ? 2 : 1;
         }
+
         return i + 1;
     }
 }

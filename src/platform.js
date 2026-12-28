@@ -18,6 +18,7 @@ class Platform {
         if (process.platform === 'win32') {
             return 'win';
         }
+
         return process.platform === 'darwin' ? 'mac' : 'linux';
     }
 
@@ -29,6 +30,7 @@ class Platform {
         if (Platform.#wsl === undefined) {
             Platform.#wsl = Platform.kind === 'linux' && Platform.#detectWsl();
         }
+
         return Platform.#wsl;
     }
 
@@ -41,10 +43,13 @@ class Platform {
         if (dirPath === '') {
             return null;
         }
+
         const parent = path.dirname(dirPath);
+
         if (parent !== dirPath) {
             return parent;
         }
+
         return Platform.kind === 'win' ? '' : null;
     }
 
@@ -62,6 +67,7 @@ class Platform {
         if (process.env.WSL_DISTRO_NAME) {
             return true;
         }
+
         try {
             return /microsoft/i.test(fs.readFileSync('/proc/sys/kernel/osrelease', 'utf8'));
         } catch {

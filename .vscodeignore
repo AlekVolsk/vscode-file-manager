@@ -1,6 +1,8 @@
 *.vsix
 .gitignore
 tools/**
+tests/**
+eslint.config.mjs
 **/jsconfig.json
 package-lock.json
 node_modules/**/dist/esm/**

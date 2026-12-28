@@ -1,4 +1,5 @@
 // @ts-check
+/* exported IconResolver */
 'use strict';
 
 /**
@@ -65,9 +66,11 @@ class IconResolver {
         this.#theme = theme;
         this.#fontStyle?.remove();
         this.#fontStyle = null;
+
         if (!theme || theme.fonts.length === 0) {
             return;
         }
+
         const style = document.createElement('style');
         style.nonce = this.#nonce;
         style.textContent = theme.fonts.map((font) => {
@@ -89,11 +92,14 @@ class IconResolver {
             target.innerHTML = SvgIcons.PARENT;
             return;
         }
+
         if (entry.drive) {
             target.innerHTML = SvgIcons.DRIVE;
             return;
         }
+
         const definition = this.#theme ? this.#definitionFor(this.#theme, entry.name, entry.isDir) : null;
+
         if (definition?.src) {
             const image = document.createElement('img');
             image.className = 'theme-icon';
@@ -102,25 +108,32 @@ class IconResolver {
             target.replaceChildren(image);
             return;
         }
+
         if (definition?.char && this.#theme) {
             const glyph = document.createElement('span');
             glyph.className = 'theme-glyph';
             glyph.textContent = definition.char;
             const fontId = definition.fontId ?? this.#theme.fonts[0]?.id;
+
             if (fontId) {
                 glyph.style.fontFamily = `"${IconResolver.#fontFamily(fontId)}"`;
             }
+
             const font = this.#theme.fonts.find((candidate) => candidate.id === fontId);
             const fontSize = definition.fontSize ?? font?.size;
+
             if (fontSize) {
                 glyph.style.fontSize = fontSize;
             }
+
             if (definition.color) {
                 glyph.style.color = definition.color;
             }
+
             target.replaceChildren(glyph);
             return;
         }
+
         target.innerHTML = entry.isDir ? SvgIcons.FOLDER : SvgIcons.FILE;
     }
 
@@ -136,26 +149,34 @@ class IconResolver {
         const lookup = (/** @type {(mapping: IconMapping) => string | undefined} */ pick) => {
             for (const mapping of mappings) {
                 const id = pick(mapping);
+
                 if (id !== undefined && theme.definitions[id]) {
                     return theme.definitions[id];
                 }
             }
+
             return null;
         };
+
         if (isDir) {
             return lookup((mapping) => mapping.folderNames?.[lowerName]) ?? lookup((mapping) => mapping.folder);
         }
+
         const suffixes = IconResolver.#extensionSuffixes(lowerName);
         const byName = lookup((mapping) => mapping.fileNames?.[lowerName]);
+
         if (byName) {
             return byName;
         }
+
         for (const suffix of suffixes) {
             const byExtension = lookup((mapping) => mapping.fileExtensions?.[suffix]);
+
             if (byExtension) {
                 return byExtension;
             }
         }
+
         const language = theme.languages.byFileName[lowerName]
             ?? suffixes.map((suffix) => theme.languages.byExtension[suffix]).find((id) => id !== undefined);
         const byLanguage = language ? lookup((mapping) => mapping.languageIds?.[language]) : null;
@@ -168,9 +189,11 @@ class IconResolver {
      */
     #variantMapping(theme) {
         const classes = document.body.classList;
+
         if (classes.contains('vscode-high-contrast') || classes.contains('vscode-high-contrast-light')) {
             return theme.highContrast;
         }
+
         return classes.contains('vscode-light') ? theme.light : null;
     }
 
@@ -182,10 +205,12 @@ class IconResolver {
     static #extensionSuffixes(lowerName) {
         const suffixes = [];
         let dot = lowerName.indexOf('.');
+
         while (dot !== -1 && dot < lowerName.length - 1) {
             suffixes.push(lowerName.slice(dot + 1));
             dot = lowerName.indexOf('.', dot + 1);
         }
+
         return suffixes;
     }
 

@@ -10,6 +10,7 @@ const { Config } = require('./config');
 const { DirectoryWatcher } = require('./directoryWatcher');
 const { FolderSizeCounter } = require('./folderSizeCounter');
 const { MountTable } = require('./mountTable');
+const { PathInput } = require('./pathInput');
 const { Platform } = require('./platform');
 const { I18n } = require('./i18n');
 
@@ -85,9 +86,16 @@ class PanelSession {
 
     /** @param {string} name */
     async openAsArchive(name) {
-        if (this.#archive || !this.#path || /[\\/]/.test(name) || name === '.' || name === '..') return;
+        if (this.#archive || !this.#path || /[\\/]/.test(name) || name === '.' || name === '..') {
+            return;
+        }
+
         const file = path.join(this.#path, name);
-        if (!(await fs.promises.stat(file)).isFile()) return;
+
+        if (!(await fs.promises.stat(file)).isFile()) {
+            return;
+        }
+
         try {
             await new SevenZipEngine().detect(file);
             await this.#enterArchive(++this.#navigation, file, [], null);
@@ -106,18 +114,51 @@ class PanelSession {
      * @param {boolean} [fromHistory]
      */
     async navigate(requestedPath, focusName, fromHistory = false) {
+        await this.#navigate(requestedPath, focusName, fromHistory ? 'history' : 'internal');
+    }
+
+    /** @param {string} requestedPath */
+    async navigateTypedPath(requestedPath) {
+        await this.#navigate(requestedPath, null, 'input');
+    }
+
+    /**
+     * @param {string} requestedPath
+     * @param {string | null} focusName
+     * @param {'internal' | 'history' | 'input'} source
+     */
+    async #navigate(requestedPath, focusName, source) {
         const navigation = ++this.#navigation;
-        const target = this.#resolve(requestedPath);
+        let target;
         try {
+            const typedPath = source === 'input'
+                ? await PathInput.forHost(
+                    requestedPath, Platform.kind === 'win' ? 'win' : Platform.isWsl ? 'wsl' : 'native',
+                )
+                : requestedPath;
+
+            if (navigation !== this.#navigation) {
+                return;
+            }
+
+            if (typedPath === null) {
+                throw new Error(I18n.t('error.pathUnavailable', { path: requestedPath }));
+            }
+
+            target = this.#resolve(typedPath);
             const location = await this.#locate(target);
+
             if (location.archive) {
                 await this.#enterArchive(navigation, location.archive.file, location.archive.inner, focusName);
                 return;
             }
+
             const entries = await this.#reader.read(location.dir);
+
             if (navigation !== this.#navigation) {
                 return;
             }
+
             this.#cancelSizes();
             this.#archive = null;
             this.#path = location.dir;
@@ -125,11 +166,13 @@ class PanelSession {
             this.#watchCurrent();
         } catch (error) {
             if (navigation === this.#navigation) {
-                if (fromHistory && error && typeof error === 'object' && 'code' in error
-                    && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
+                if (source === 'history' && target !== undefined && error && typeof error === 'object'
+                    && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
                     this.#post({ type: 'historyMissing', side: this.#side, path: target });
                 }
-                this.#post({ type: 'error', side: this.#side, message: Common.errorMessage(error) });
+
+                this.#post({ type: 'error', side: this.#side, message: Common.errorMessage(error),
+                    alert: source === 'input' });
             }
         }
     }
@@ -143,20 +186,26 @@ class PanelSession {
         if (target === '') {
             return { dir: '' };
         }
+
         try {
             const stats = await fs.promises.stat(target);
+
             if (stats.isDirectory()) {
                 return { dir: target };
             }
+
             if (ArchiveCatalog.formatOf(target)) {
                 return { archive: { file: target, inner: [] } };
             }
+
             return { dir: path.dirname(target), focusName: path.basename(target) };
         } catch (error) {
             const archive = await PanelSession.#archiveContaining(target);
+
             if (archive) {
                 return { archive };
             }
+
             throw error;
         }
     }
@@ -168,19 +217,25 @@ class PanelSession {
      */
     static async #archiveContaining(target) {
         let candidate = target;
+
         for (;;) {
             const parent = path.dirname(candidate);
+
             if (parent === candidate) {
                 return null;
             }
+
             candidate = parent;
             const stats = await fs.promises.stat(candidate).catch(() => null);
+
             if (!stats) {
                 continue;
             }
+
             if (stats.isFile() && ArchiveCatalog.formatOf(candidate)) {
                 return { file: candidate, inner: path.relative(candidate, target).split(path.sep) };
             }
+
             return null;
         }
     }
@@ -196,21 +251,26 @@ class PanelSession {
         const stats = await fs.promises.stat(file);
         const stamp = `${stats.size}:${stats.mtimeMs}`;
         let listing = this.#archive?.file === file && this.#archive.stamp === stamp ? this.#archive.listing : null;
+
         if (!listing) {
             const message = I18n.t('notice.readingArchive', { name: path.basename(file) });
             this.#post({ type: 'notice', side: this.#side, message });
             listing = await ArchiveCatalog.read(file, { cancelled: false });
         }
+
         const entries = listing.entriesOf(inner);
+
         if (!entries) {
             throw Object.assign(
                 new Error(I18n.t('error.notInArchive', { path: inner.join('/'), archive: path.basename(file) })),
                 { code: 'ENOENT' },
             );
         }
+
         if (navigation !== this.#navigation) {
             return;
         }
+
         this.#cancelSizes();
         this.#archive = { file, inner, listing, stamp };
         this.#path = inner.length === 0 ? file : path.join(file, ...inner);
@@ -228,6 +288,7 @@ class PanelSession {
                 if (candidate !== '' && !(await fs.promises.stat(candidate)).isDirectory()) {
                     continue;
                 }
+
                 await this.#reader.read(candidate);
             } catch {
                 continue;
@@ -242,20 +303,25 @@ class PanelSession {
      */
     countFolderSizes(names) {
         const archive = this.#archive;
+
         if (archive) {
             for (const name of names) {
                 const bytes = archive.listing.bytesUnder([...archive.inner, name]);
                 const size = { bytes, files: 0, folders: 0, skippedFolders: 0, done: true };
                 this.#post({ type: 'folderSize', side: this.#side, path: this.#path, name, ...size });
             }
+
             return;
         }
+
         const wasIdle = this.#sizeQueue.length === 0 && this.#sizeCancellation === null;
+
         for (const name of names) {
             if (name !== this.#sizeCancellation?.name && !this.#sizeQueue.includes(name)) {
                 this.#sizeQueue.push(name);
             }
         }
+
         if (wasIdle) {
             void this.#countQueuedSizes();
         }
@@ -271,6 +337,7 @@ class PanelSession {
             this.#post({ type: 'folderSizesReset', side: this.#side });
             this.#lastListing = '';
         }
+
         await this.#refresh();
     }
 
@@ -286,18 +353,22 @@ class PanelSession {
 
     async #refresh() {
         const dirPath = this.#path;
+
         if (dirPath === null) {
             return;
         }
+
         if (this.#archive) {
             await this.#refreshArchive(this.#archive);
             return;
         }
+
         const navigation = this.#navigation;
         const startedAt = Date.now();
         try {
             const entries = await this.#reader.read(dirPath);
             this.#watcher.reportReadDuration(Date.now() - startedAt);
+
             if (navigation === this.#navigation) {
                 this.#publish(entries, null, false);
             }
@@ -305,7 +376,9 @@ class PanelSession {
             if (navigation !== this.#navigation) {
                 return;
             }
+
             const code = Common.errorCode(error);
+
             if (code === 'ENOENT' || code === 'ENOTDIR') {
                 await this.#leaveVanishedFolder(dirPath);
             }
@@ -320,26 +393,35 @@ class PanelSession {
     async #refreshArchive(archive) {
         const navigation = this.#navigation;
         const stats = await fs.promises.stat(archive.file).catch(() => null);
+
         if (!stats) {
             await this.#leaveVanishedFolder(archive.file);
             return;
         }
+
         const stamp = `${stats.size}:${stats.mtimeMs}`;
+
         if (stamp === archive.stamp) {
             return;
         }
+
         const listing = await ArchiveCatalog.read(archive.file, { cancelled: false }).catch(() => null);
+
         if (navigation !== this.#navigation) {
             return;
         }
+
         if (!listing) {
             await this.navigate(path.dirname(archive.file), path.basename(archive.file));
             return;
         }
+
         const inner = [...archive.inner];
+
         while (inner.length > 0 && !listing.entriesOf(inner)) {
             inner.pop();
         }
+
         const stayed = inner.length === archive.inner.length;
         this.#archive = { file: archive.file, inner, listing, stamp };
         this.#path = inner.length === 0 ? archive.file : path.join(archive.file, ...inner);
@@ -352,6 +434,7 @@ class PanelSession {
      */
     async #leaveVanishedFolder(vanishedPath) {
         let candidate = Platform.parentOf(vanishedPath);
+
         while (candidate !== null && candidate !== '') {
             try {
                 if ((await fs.promises.stat(candidate)).isDirectory()) {
@@ -363,6 +446,7 @@ class PanelSession {
             }
             candidate = Platform.parentOf(candidate);
         }
+
         await this.navigate(candidate ?? Platform.homeDirectory(), null);
     }
 
@@ -373,9 +457,11 @@ class PanelSession {
      */
     #publish(entries, focusName, isNewFolder) {
         const listing = JSON.stringify(entries);
+
         if (!isNewFolder && listing === this.#lastListing) {
             return;
         }
+
         this.#lastListing = listing;
         this.#post({
             type: 'listing',
@@ -391,10 +477,12 @@ class PanelSession {
 
     #watchCurrent() {
         const dirPath = this.#archive ? path.dirname(this.#archive.file) : /** @type {string} */ (this.#path);
+
         if (dirPath === '') {
             this.#watcher.watch(dirPath, 'polling', Config.DRIVE_POLL_INTERVAL_MS);
             return;
         }
+
         this.#watcher.watch(dirPath, MountTable.requiresPolling(dirPath) ? 'polling' : 'events');
     }
 
@@ -418,16 +506,20 @@ class PanelSession {
                 cancellation,
                 (progress) => report(progress, false),
             );
+
             if (cancellation.cancelled || total === null) {
                 return;
             }
+
             report(total, true);
         }
+
         this.#sizeCancellation = null;
     }
 
     #cancelSizes() {
         this.#sizeQueue = [];
+
         if (this.#sizeCancellation) {
             this.#sizeCancellation.cancelled = true;
             this.#sizeCancellation = null;
@@ -441,15 +533,19 @@ class PanelSession {
      */
     #resolve(requestedPath) {
         const trimmed = requestedPath.trim();
+
         if (trimmed === '') {
             return Platform.kind === 'win' ? '' : '/';
         }
+
         if (trimmed === '~' || trimmed.startsWith('~/') || trimmed.startsWith('~\\')) {
             return path.join(Platform.homeDirectory(), trimmed.slice(1));
         }
+
         if (Platform.kind === 'win' && /^[a-zA-Z]:$/.test(trimmed)) {
             return `${trimmed}\\`;
         }
+
         return path.resolve(this.#path || Platform.homeDirectory(), trimmed);
     }
 }

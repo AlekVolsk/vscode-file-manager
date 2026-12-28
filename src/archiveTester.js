@@ -65,6 +65,7 @@ class ArchiveTester {
             if (error instanceof OperationAborted) {
                 throw error;
             }
+
             this.#problems.push({ name: path.basename(this.#archivePath), problem: Common.errorMessage(error) });
         }
         return { checked: this.#progress.doneFiles, problems: this.#problems };
@@ -78,22 +79,27 @@ class ArchiveTester {
         await ArchiveCatalog.forEachZipEntry(this.#archivePath, async (entry, name, zipFile) => {
             this.#throwIfCancelled();
             this.#progress.currentName = name;
+
             if (name.endsWith('/')) {
                 this.#progress.doneFiles++;
                 return;
             }
+
             const startDone = this.#progress.done;
             try {
                 if (entry.isEncrypted()) {
                     throw new Error(I18n.t('error.encryptedTest'));
                 }
+
                 const crc = new Crc32();
+
                 for await (const chunk of await zipFile.openReadStreamPromise(entry)) {
                     this.#throwIfCancelled();
                     crc.update(chunk);
                     this.#progress.done += chunk.length;
                     this.#report();
                 }
+
                 if (crc.value !== entry.crc32 >>> 0) {
                     throw new Error(I18n.t('error.crcMismatch'));
                 }
@@ -101,6 +107,7 @@ class ArchiveTester {
                 if (error instanceof OperationAborted) {
                     throw error;
                 }
+
                 this.#problems.push({ name, problem: Common.errorMessage(error) });
                 this.#progress.done = startDone + entry.uncompressedSize;
             }
@@ -112,10 +119,12 @@ class ArchiveTester {
     async #testTar() {
         await TarReader.read(this.#archivePath, async (entry) => {
             this.#progress.currentName = entry.path;
+
             for await (const chunk of entry) {
                 this.#throwIfCancelled();
                 void chunk;
             }
+
             this.#progress.doneFiles++;
             this.#progress.totalFiles++;
         }, this.#cancellation, (bytesRead, totalBytes) => {

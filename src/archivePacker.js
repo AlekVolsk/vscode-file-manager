@@ -77,22 +77,27 @@ class ArchivePacker {
             for (const name of this.#names) {
                 await this.#scan(path.join(this.#sourceDir, name));
             }
+
             this.#progress.phase = 'packing';
             this.#report();
             created = true;
+
             if (this.#format === 'zip') {
                 await this.#writeZip();
             } else {
                 await this.#writeTar();
             }
+
             await this.#verify();
         } catch (error) {
             if (created) {
                 await fs.promises.unlink(this.#target).catch(() => undefined);
             }
+
             if (!(error instanceof OperationAborted)) {
                 throw error;
             }
+
             this.#summary.cancelled = true;
         }
         return this.#summary;
@@ -116,11 +121,14 @@ class ArchivePacker {
         });
         this.#progress.totalFiles++;
         this.#progress.total += stats.isFile() ? 2 * stats.size : 0;
+
         if (!stats.isDirectory()) {
             return;
         }
+
         this.#progress.currentName = absolutePath;
         this.#report();
+
         for (const child of await fs.promises.readdir(absolutePath)) {
             await this.#scan(path.join(absolutePath, child));
         }
@@ -132,17 +140,20 @@ class ArchivePacker {
         const written = ArchivePacker.#finished(zip.outputStream, output);
         zip.on('error', (error) => zip.outputStream.emit('error', error));
         zip.outputStream.pipe(output);
+
         for (const item of this.#items) {
             if (item.isLink) {
                 this.#summary.skipped++;
                 this.#progress.doneFiles++;
                 continue;
             }
+
             if (item.isDir) {
                 zip.addEmptyDirectory(item.entryName, { mtime: item.mtime, mode: item.mode });
                 this.#countPacked(item);
                 continue;
             }
+
             const options = { mtime: item.mtime, mode: item.mode, compress: true };
             zip.addReadStreamLazy(item.entryName, options, (callback) => {
                 const input = fs.createReadStream(item.absolutePath);
@@ -152,6 +163,7 @@ class ArchivePacker {
                 callback(null, input.pipe(counted));
             });
         }
+
         zip.end();
         await written;
     }
@@ -166,6 +178,7 @@ class ArchivePacker {
                     pack.destroy(new OperationAborted());
                     return false;
                 }
+
                 const size = stats instanceof fs.Stats && stats.isFile() ? stats.size : 0;
                 this.#progress.currentName = entryPath;
                 this.#progress.done += size;
@@ -198,6 +211,7 @@ class ArchivePacker {
             },
         });
         const { problems } = await tester.run();
+
         if (problems.length > 0) {
             const first = problems[0];
             throw new Error(I18n.t('error.packCheckFailed', { name: first.name, problem: first.problem }));
@@ -215,6 +229,7 @@ class ArchivePacker {
                     callback(new OperationAborted());
                     return;
                 }
+
                 this.#progress.currentName = item.entryName;
                 this.#progress.done += chunk.length;
                 this.#report();

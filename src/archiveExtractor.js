@@ -84,6 +84,7 @@ class ArchiveExtractor {
             if (!(error instanceof OperationAborted)) {
                 throw error;
             }
+
             this.#summary.cancelled = true;
         }
         return this.#summary;
@@ -121,6 +122,7 @@ class ArchiveExtractor {
             this.#progress.totalFiles++;
             /** @type {'dir' | 'file' | 'link' | 'other'} */
             let kind = 'other';
+
             if (entry.type === 'Directory') {
                 kind = 'dir';
             } else if (entry.type === 'File' || entry.type === 'OldFile' || entry.type === 'ContiguousFile') {
@@ -128,6 +130,7 @@ class ArchiveExtractor {
             } else if (entry.type === 'SymbolicLink') {
                 kind = 'link';
             }
+
             await this.#unpackEntry({
                 name: entry.path,
                 kind,
@@ -162,6 +165,7 @@ class ArchiveExtractor {
     async #unpackEntry(entry) {
         this.#progress.currentName = entry.name;
         const problem = this.#problemOf(entry);
+
         if (problem !== null) {
             await this.#retry.attempt(entry.name, async () => {
                 throw new Error(problem);
@@ -169,18 +173,23 @@ class ArchiveExtractor {
             this.#finish(entry, false);
             return;
         }
+
         const target = path.join(this.#destination, ...ArchiveExtractor.#segmentsOf(entry.name));
+
         if (entry.kind === 'dir') {
             const created = await this.#retry.attempt(entry.name, () => fs.promises.mkdir(target, { recursive: true }));
             this.#finish(entry, created);
             return;
         }
+
         await fs.promises.mkdir(path.dirname(target), { recursive: true });
         const finalPath = await this.#resolveConflict(target, entry);
+
         if (finalPath === null) {
             this.#skip(entry);
             return;
         }
+
         const written = await this.#retry.attempt(entry.name, () => (entry.kind === 'link'
             ? this.#writeLink(finalPath, entry)
             : this.#writeFile(finalPath, entry)));
@@ -196,19 +205,25 @@ class ArchiveExtractor {
         if (entry.encrypted) {
             return I18n.t('error.encryptedUnpack');
         }
+
         if (entry.kind === 'other') {
             return I18n.t('error.unsupportedEntry');
         }
+
         const segments = ArchiveExtractor.#segmentsOf(entry.name);
+
         if (/^([a-zA-Z]:)?[\\/]/.test(entry.name) || segments.includes('..') || segments.length === 0) {
             return I18n.t('error.pathLeaves');
         }
+
         for (const segment of segments) {
             const problem = this.#nameProblem(segment);
+
             if (problem !== null) {
                 return problem;
             }
         }
+
         const inside = path.relative(this.#destination, path.join(this.#destination, ...segments));
         const leavesDestination = inside.startsWith('..') || path.isAbsolute(inside);
         return leavesDestination ? I18n.t('error.pathLeaves') : null;
@@ -229,11 +244,14 @@ class ArchiveExtractor {
      */
     async #resolveConflict(target, entry) {
         const existing = await fs.promises.lstat(target).catch(() => null);
+
         if (!existing) {
             return target;
         }
+
         const canOverwrite = !existing.isDirectory();
         let action = this.#conflictForAll;
+
         if (action === null || (action === 'overwrite' && !canOverwrite)) {
             const answer = /** @type {{ action: 'overwrite' | 'rename' | 'skip' | 'cancel', forAll: boolean }} */ (
                 await this.#ask({
@@ -249,23 +267,30 @@ class ArchiveExtractor {
                     canOverwrite,
                 })
             );
+
             if (answer.action === 'cancel') {
                 throw new OperationAborted();
             }
+
             action = answer.action;
+
             if (answer.forAll) {
                 this.#conflictForAll = action;
             }
         }
+
         if (action === 'skip') {
             return null;
         }
+
         if (action === 'rename') {
             return Common.freeName(target, false);
         }
+
         if (existing.isSymbolicLink()) {
             await fs.promises.unlink(target);
         }
+
         return target;
     }
 
@@ -283,6 +308,7 @@ class ArchiveExtractor {
                 this.#throwIfCancelled();
                 crc.update(chunk);
                 await output.write(chunk);
+
                 if (entry.expectedCrc !== null) {
                     this.#progress.done += chunk.length;
                     this.#report();
@@ -295,10 +321,12 @@ class ArchiveExtractor {
             throw error;
         }
         await output.close();
+
         if (entry.expectedCrc !== null && crc.value !== entry.expectedCrc >>> 0) {
             await fs.promises.unlink(target).catch(() => undefined);
             throw new Error(I18n.t('error.unpackMismatch'));
         }
+
         await this.#preserveMetadata(target, entry);
     }
 
@@ -309,18 +337,24 @@ class ArchiveExtractor {
      */
     async #writeLink(target, entry) {
         let linkTarget = entry.linkTarget;
+
         if (linkTarget === undefined) {
             const chunks = [];
+
             for await (const chunk of await entry.open()) {
                 chunks.push(chunk);
             }
+
             linkTarget = Buffer.concat(chunks).toString('utf8');
         }
+
         const resolved = path.resolve(path.dirname(target), linkTarget);
         const inside = path.relative(this.#destination, resolved);
+
         if (path.isAbsolute(linkTarget) || inside.startsWith('..') || path.isAbsolute(inside)) {
             throw new Error(I18n.t('error.linkLeaves', { target: linkTarget }));
         }
+
         await fs.promises.symlink(linkTarget, target);
     }
 
@@ -331,6 +365,7 @@ class ArchiveExtractor {
     async #preserveMetadata(target, entry) {
         try {
             await fs.promises.utimes(target, entry.mtime, entry.mtime);
+
             if (Platform.kind !== 'win' && entry.mode !== 0) {
                 await fs.promises.chmod(target, entry.mode);
             }
@@ -345,9 +380,11 @@ class ArchiveExtractor {
     #skip(entry) {
         this.#summary.skipped++;
         this.#progress.doneFiles++;
+
         if (entry.expectedCrc !== null) {
             this.#progress.done += entry.size;
         }
+
         this.#report();
     }
 
@@ -361,6 +398,7 @@ class ArchiveExtractor {
         } else {
             this.#summary.failed++;
         }
+
         this.#progress.doneFiles++;
         this.#report();
     }

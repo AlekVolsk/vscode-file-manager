@@ -25,11 +25,14 @@ class Crc32 {
             this.#value = Crc32.#native(data, this.#value);
             return;
         }
+
         const table = Crc32.#lookupTable();
         let crc = ~this.#value >>> 0;
+
         for (const byte of data) {
             crc = table[(crc ^ byte) & 0xff] ^ (crc >>> 8);
         }
+
         this.#value = ~crc >>> 0;
     }
 
@@ -46,15 +49,20 @@ class Crc32 {
     static #lookupTable() {
         if (!Crc32.#table) {
             const table = new Uint32Array(256);
+
             for (let n = 0; n < 256; n++) {
                 let c = n;
+
                 for (let k = 0; k < 8; k++) {
                     c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
                 }
+
                 table[n] = c >>> 0;
             }
+
             Crc32.#table = table;
         }
+
         return Crc32.#table;
     }
 }

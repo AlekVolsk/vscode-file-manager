@@ -5,6 +5,17 @@ const fs = require('fs');
 const path = require('path');
 
 class Common {
+    /** @param {string} value */
+    static hasC0Control(value) {
+        for (let index = 0; index < value.length; index++) {
+            if (value.charCodeAt(index) < 32) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Maps items with at most `limit` calls of `mapper` in flight; the result keeps the order of `items`.
      * @template T, R
@@ -24,9 +35,11 @@ class Common {
             }
         };
         const workers = [];
+
         for (let i = 0; i < Math.min(limit, items.length); i++) {
             workers.push(worker());
         }
+
         await Promise.all(workers);
         return results;
     }
@@ -60,9 +73,11 @@ class Common {
         const hasExtension = !isDir && dot > 0;
         const base = hasExtension ? name.slice(0, dot) : name;
         const extension = hasExtension ? name.slice(dot) : '';
+
         for (let number = 1; ; number++) {
             const candidate = path.join(dir, `${base} (${number})${extension}`);
             const taken = await fs.promises.lstat(candidate).then(() => true, () => false);
+
             if (!taken) {
                 return candidate;
             }

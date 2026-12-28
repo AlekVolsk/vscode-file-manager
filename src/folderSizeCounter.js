@@ -33,10 +33,12 @@ class FolderSizeCounter {
         const total = { bytes: 0, files: 0, folders: 0, skippedFolders: 0 };
         const pending = [root];
         let lastProgressAt = Date.now();
+
         while (pending.length > 0) {
             if (cancellation.cancelled) {
                 return null;
             }
+
             const dirPath = /** @type {string} */ (pending.pop());
             let dirents;
             try {
@@ -46,17 +48,21 @@ class FolderSizeCounter {
                 continue;
             }
             const files = [];
+
             for (const dirent of dirents) {
                 if (dirent.isDirectory()) {
                     total.folders++;
                     pending.push(path.join(dirPath, dirent.name));
                     continue;
                 }
+
                 total.files++;
+
                 if (dirent.isFile()) {
                     files.push(path.join(dirPath, dirent.name));
                 }
             }
+
             const sizes = await Common.mapLimited(files, Config.STAT_CONCURRENCY, async (filePath) => {
                 try {
                     return (await fs.promises.lstat(filePath)).size;
@@ -64,14 +70,17 @@ class FolderSizeCounter {
                     return 0;
                 }
             });
+
             for (const size of sizes) {
                 total.bytes += size;
             }
+
             if (Date.now() - lastProgressAt >= Config.SIZE_PROGRESS_INTERVAL_MS) {
                 lastProgressAt = Date.now();
                 onProgress({ ...total });
             }
         }
+
         return total;
     }
 }

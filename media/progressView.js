@@ -1,4 +1,5 @@
 // @ts-check
+/* exported ProgressView */
 'use strict';
 
 /**
@@ -87,6 +88,7 @@ class ProgressView {
             clearTimeout(this.#showTimer);
             this.#showTimer = null;
         }
+
         this.#box?.remove();
         this.#box = null;
         this.#last = null;
@@ -111,9 +113,11 @@ class ProgressView {
 
     #render() {
         const box = this.#box;
+
         if (!box) {
             return;
         }
+
         const progress = this.#last;
         const knownPhase = progress?.phase !== undefined && ProgressView.#PHASES.has(progress.phase);
         const phase = knownPhase ? I18n.t(`phase.${progress?.phase}`) : '';
@@ -124,6 +128,7 @@ class ProgressView {
         const currentIsBig = currentTotal >= ProgressView.#CURRENT_BAR_MIN_BYTES;
         this.#fill(currentBar, currentIsBig ? progress?.currentDone ?? 0 : 0, currentTotal);
         const totalBar = /** @type {HTMLElement} */ (box.querySelector('.progress-bar.total'));
+
         if (progress?.archiveProgress) {
             this.#fill(totalBar, progress.percent ?? 0, 100);
             totalBar.classList.toggle('indeterminate', progress.percent === null);
@@ -131,12 +136,15 @@ class ProgressView {
                 ? I18n.t('notice.archiveRebuild') : `${progress.percent}% — ${I18n.t('notice.archiveRebuild')}`);
             return;
         }
+
         totalBar.classList.remove('indeterminate');
+
         if (progress?.total !== undefined) {
             this.#fill(totalBar, progress.done ?? 0, progress.total);
         } else {
             this.#fill(totalBar, progress?.doneFiles ?? 0, progress?.totalFiles ?? 0);
         }
+
         this.#text(box, '.progress-counts', this.#countsText(progress));
     }
 
@@ -148,16 +156,21 @@ class ProgressView {
         if (!progress) {
             return '';
         }
+
         const divisor = ProgressView.#COUNTED_TWICE.has(progress.kind) ? 2 : 1;
+
         if (progress.phase === 'scanning') {
             const bytes = progress.total ? `, ${Format.size(Math.round(progress.total / divisor), 'units')}` : '';
             return `${I18n.t('progress.found', { count: progress.totalFiles })}${bytes}`;
         }
+
         this.#transferStartedAt ??= Date.now();
         const files = I18n.t('progress.items', { done: progress.doneFiles, total: progress.totalFiles });
+
         if (progress.total === undefined || progress.total === 0) {
             return files;
         }
+
         const seconds = (Date.now() - this.#transferStartedAt) / 1000;
         const transferred = Math.round((progress.done ?? 0) / divisor);
         const speed = seconds > 0

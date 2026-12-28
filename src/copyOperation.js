@@ -120,33 +120,42 @@ class CopyOperation {
         const destinationStats = await fs.promises.stat(resolved).catch(() => null);
         /** @type {CopyItem[]} */
         let items;
+
         if (destinationStats?.isDirectory()) {
             items = names.map((name) => ({ source: path.join(sourceDir, name), target: path.join(resolved, name) }));
         } else if (destinationStats) {
             if (names.length > 1) {
                 throw new Error(I18n.t('error.severalIntoFile', { path: resolved }));
             }
+
             items = [{ source: path.join(sourceDir, names[0]), target: resolved }];
         } else if (names.length === 1) {
             const problem = nameProblem(path.basename(resolved));
+
             if (problem) {
                 throw new Error(problem);
             }
+
             const parentStats = await fs.promises.stat(path.dirname(resolved)).catch(() => null);
+
             if (!parentStats?.isDirectory()) {
                 throw new Error(I18n.t('error.folderMissing', { path: path.dirname(resolved) }));
             }
+
             items = [{ source: path.join(sourceDir, names[0]), target: resolved }];
         } else {
             await fs.promises.mkdir(resolved, { recursive: true });
             items = names.map((name) => ({ source: path.join(sourceDir, name), target: path.join(resolved, name) }));
         }
+
         for (const item of items) {
             const inside = path.relative(item.source, item.target);
+
             if (inside !== '' && !inside.startsWith('..') && !path.isAbsolute(inside)) {
                 throw new Error(I18n.t('error.intoItself', { name: path.basename(item.source) }));
             }
         }
+
         return items;
     }
 
@@ -157,6 +166,7 @@ class CopyOperation {
         try {
             await this.#scan();
             this.#pendingEntries = this.#items.length;
+
             for (const item of this.#items) {
                 this.#pendingEntries--;
                 await this.#transferEntry(item.source, item.target);
@@ -165,6 +175,7 @@ class CopyOperation {
             if (!(error instanceof OperationAborted)) {
                 throw error;
             }
+
             this.#summary.cancelled = true;
         }
         return this.#summary;
@@ -172,9 +183,11 @@ class CopyOperation {
 
     async #scan() {
         this.#report();
+
         for (const item of this.#items) {
             await this.#scanEntry(item.source);
         }
+
         this.#progress.currentName = '';
         this.#report();
     }
@@ -186,18 +199,22 @@ class CopyOperation {
     async #scanEntry(entryPath) {
         this.#throwIfCancelled();
         const stats = await fs.promises.lstat(entryPath).catch(() => null);
+
         if (!stats?.isDirectory()) {
             this.#progress.totalFiles++;
             this.#progress.total += stats?.isFile() ? 2 * stats.size : 0;
             return;
         }
+
         this.#progress.currentName = entryPath;
         this.#report();
         const totalBefore = this.#progress.total;
         const names = await fs.promises.readdir(entryPath).catch(() => []);
+
         for (const name of names) {
             await this.#scanEntry(path.join(entryPath, name));
         }
+
         this.#folderBytes.set(entryPath, (this.#progress.total - totalBefore) / 2);
         this.#report();
     }
@@ -211,9 +228,11 @@ class CopyOperation {
         this.#throwIfCancelled();
         const name = path.basename(source);
         const stats = await this.#guard(name, () => fs.promises.lstat(source));
+
         if (!stats) {
             return false;
         }
+
         return stats.isDirectory()
             ? this.#transferFolder(source, target, stats)
             : this.#transferLeaf(source, target, stats);
@@ -228,48 +247,62 @@ class CopyOperation {
     async #transferFolder(source, target, stats) {
         const name = path.basename(source);
         const resolution = await this.#resolveTarget(source, target, stats);
+
         if (resolution === null) {
             this.#summary.skipped++;
             this.#advance(2 * (this.#folderBytes.get(source) ?? 0));
             return false;
         }
+
         const finalTarget = resolution.target;
         const targetExists = resolution.exists;
+
         if (this.#move && !targetExists) {
             const renamed = await this.#guard(name, () => this.#tryRename(source, finalTarget));
+
             if (renamed === null) {
                 return false;
             }
+
             if (renamed) {
                 this.#summary.done++;
                 this.#advance(2 * (this.#folderBytes.get(source) ?? 0));
                 return true;
             }
         }
+
         if (!targetExists) {
             const created = await this.#guard(name, () => fs.promises.mkdir(finalTarget));
+
             if (created === null) {
                 return false;
             }
         }
+
         const children = await this.#guard(name, () => fs.promises.readdir(source));
+
         if (children === null) {
             return false;
         }
+
         let complete = true;
         this.#pendingEntries += children.length;
+
         for (const child of children) {
             this.#pendingEntries--;
             const arrived = await this.#transferEntry(path.join(source, child), path.join(finalTarget, child));
             complete = complete && arrived;
         }
+
         if (!targetExists) {
             await this.#preserveMetadata(finalTarget, stats);
         }
+
         if (this.#move && complete) {
             const removed = await this.#guard(name, () => fs.promises.rmdir(source));
             complete = removed !== null;
         }
+
         return complete;
     }
 
@@ -284,46 +317,58 @@ class CopyOperation {
         const name = path.basename(source);
         const size = stats.isFile() ? stats.size : 0;
         const resolution = await this.#resolveTarget(source, target, stats);
+
         if (resolution === null) {
             this.#summary.skipped++;
             this.#progress.doneFiles++;
             this.#advance(2 * size);
             return false;
         }
+
         const finalTarget = resolution.target;
+
         if (this.#move) {
             const renamed = await this.#guard(name, () => this.#tryRename(source, finalTarget));
+
             if (renamed === null) {
                 this.#progress.doneFiles++;
                 return false;
             }
+
             if (renamed) {
                 this.#finishFile(size);
                 return true;
             }
         }
+
         const copied = await this.#guard(name, async () => {
             if (!stats.isFile() && !stats.isSymbolicLink()) {
                 throw new Error(I18n.t('error.notRegular', { name }));
             }
+
             if (resolution.existingIsLink) {
                 await fs.promises.unlink(finalTarget);
             }
+
             return stats.isSymbolicLink()
                 ? this.#copyLink(source, finalTarget, resolution.exists && !resolution.existingIsLink)
                 : this.#copyFileVerified(source, finalTarget, stats);
         });
+
         if (copied === null) {
             this.#progress.doneFiles++;
             return false;
         }
+
         if (this.#move) {
             const removed = await this.#guard(name, () => fs.promises.unlink(source));
+
             if (removed === null) {
                 this.#progress.doneFiles++;
                 return false;
             }
         }
+
         this.#progress.doneFiles++;
         this.#summary.done++;
         this.#report();
@@ -350,19 +395,25 @@ class CopyOperation {
      */
     async #resolveTarget(source, target, sourceStats) {
         const existing = await fs.promises.lstat(target).catch(() => null);
+
         if (!existing) {
             return { target, exists: false, existingIsLink: false };
         }
+
         const sameEntry = path.resolve(source) === path.resolve(target)
             || (existing.ino !== 0 && existing.ino === sourceStats.ino && existing.dev === sourceStats.dev);
+
         if (this.#move && sameEntry) {
             return null;
         }
+
         if (sourceStats.isDirectory() && existing.isDirectory() && !sameEntry) {
             return { target, exists: true, existingIsLink: false };
         }
+
         const canOverwrite = !sameEntry && !sourceStats.isDirectory() && !existing.isDirectory();
         let action = this.#conflictForAll;
+
         if (action === null || (action === 'overwrite' && !canOverwrite)) {
             const answer = /** @type {{ action: 'overwrite' | 'rename' | 'skip' | 'cancel', forAll: boolean }} */ (
                 await this.#ask({
@@ -375,21 +426,27 @@ class CopyOperation {
                     hasMore: this.#pendingEntries > 0 || sourceStats.isDirectory(),
                 })
             );
+
             if (answer.action === 'cancel') {
                 throw new OperationAborted();
             }
+
             action = answer.action;
+
             if (answer.forAll) {
                 this.#conflictForAll = action;
             }
         }
+
         if (action === 'skip') {
             return null;
         }
+
         if (action === 'rename') {
             const freeTarget = await Common.freeName(target, sourceStats.isDirectory());
             return { target: freeTarget, exists: false, existingIsLink: false };
         }
+
         return { target, exists: true, existingIsLink: existing.isSymbolicLink() };
     }
 
@@ -407,9 +464,11 @@ class CopyOperation {
             return true;
         } catch (error) {
             const code = Common.errorCode(error);
+
             if (code === 'EXDEV' || code === 'ENOTEMPTY' || code === 'EEXIST' || code === 'EPERM') {
                 return false;
             }
+
             throw error;
         }
     }
@@ -421,9 +480,11 @@ class CopyOperation {
      */
     async #copyLink(source, target, replace) {
         const linkTarget = await fs.promises.readlink(source);
+
         if (replace) {
             await fs.promises.unlink(target);
         }
+
         const pointsToFolder = await fs.promises.stat(source).then((stats) => stats.isDirectory(), () => false);
         await fs.promises.symlink(linkTarget, target, pointsToFolder ? 'dir' : 'file');
     }
@@ -446,6 +507,7 @@ class CopyOperation {
             const sourceHash = await this.#copyContent(source, target);
             this.#progress.phase = 'verifying';
             const targetHash = await this.#hashFile(target);
+
             if (sourceHash !== targetHash) {
                 throw new Error(I18n.t('error.copyMismatch', { name, algorithm: FileHasher.algorithm }));
             }
@@ -472,9 +534,11 @@ class CopyOperation {
                 for (;;) {
                     this.#throwIfCancelled();
                     const { bytesRead } = await input.read(buffer, 0, buffer.length, null);
+
                     if (bytesRead === 0) {
                         break;
                     }
+
                     const chunk = buffer.subarray(0, bytesRead);
                     hasher.update(chunk);
                     await output.write(chunk);
@@ -501,9 +565,11 @@ class CopyOperation {
             for (;;) {
                 this.#throwIfCancelled();
                 const { bytesRead } = await input.read(buffer, 0, buffer.length, null);
+
                 if (bytesRead === 0) {
                     break;
                 }
+
                 hasher.update(buffer.subarray(0, bytesRead));
                 this.#advanceCurrent(bytesRead);
             }
@@ -522,6 +588,7 @@ class CopyOperation {
     async #preserveMetadata(target, stats) {
         try {
             await fs.promises.utimes(target, stats.atime, stats.mtime);
+
             if (Platform.kind !== 'win') {
                 await fs.promises.chmod(target, stats.mode & 0o7777);
             }
@@ -546,21 +613,28 @@ class CopyOperation {
                 if (error instanceof OperationAborted) {
                     throw error;
                 }
+
                 this.#summary.failed++;
+
                 if (this.#skipAllErrors) {
                     return null;
                 }
+
                 const answer = await this.#ask({ kind: 'error', name, message: Common.errorMessage(error) });
+
                 if (answer.action === 'abort') {
                     throw new OperationAborted();
                 }
+
                 if (answer.action === 'retry') {
                     this.#summary.failed--;
                     continue;
                 }
+
                 if (answer.action === 'skipAll') {
                     this.#skipAllErrors = true;
                 }
+
                 return null;
             }
         }

@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "ターミナルでフォルダーに移動",
     "command.action": "File Manager のキー操作",
     "command.category": "File Manager",
+    "command.goToTerminal": "ターミナルでフォルダーに移動",
     "command.open": "File Manager を開く",
     "command.openLeft": "ファイルマネージャーの左パネルで表示",
     "command.openRight": "ファイルマネージャーの右パネルで表示",

@@ -19,11 +19,13 @@ class ArchiveTester {
 
     async run() {
         const options = this.options;
+
         if (/\.zip$/i.test(options.archivePath)) {
             return new (require('../archiveTester').ArchiveTester)({ ...options,
                 onProgress: (progress) => options.onProgress(progress),
             }).run();
         }
+
         /** @type {{ name: string, problem: string }[]} */
         const problems = [];
         let checked = 0;
@@ -36,7 +38,10 @@ class ArchiveTester {
             });
             checked = 1;
         } catch (error) {
-            if (error instanceof OperationAborted) throw error;
+            if (error instanceof OperationAborted) {
+                throw error;
+            }
+
             problems.push({ name: path.basename(options.archivePath), problem: Common.errorMessage(error) });
         }
         return { checked, problems };

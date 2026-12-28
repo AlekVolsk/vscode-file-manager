@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "Перейти в папку в терминале",
     "command.action": "Действие клавиши File Manager",
     "command.category": "File Manager",
+    "command.goToTerminal": "Перейти в папку в терминале",
     "command.open": "Открыть File Manager",
     "command.openLeft": "Показать в левой панели файлового менеджера",
     "command.openRight": "Показать в правой панели файлового менеджера",

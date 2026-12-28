@@ -1,4 +1,5 @@
 // @ts-check
+/* exported DragController */
 'use strict';
 
 /**
@@ -76,14 +77,18 @@ class DragController {
     #move(event) {
         const state = this.#state;
         const panels = this.#panels();
+
         if (!state || !panels) {
             return;
         }
+
         if (!state.dragging) {
             const distance = Math.hypot(event.clientX - state.startX, event.clientY - state.startY);
+
             if (distance < DragController.#THRESHOLD_PX) {
                 return;
             }
+
             state.dragging = true;
             panels[state.side].dragStarted();
             state.ghost = document.createElement('div');
@@ -91,6 +96,7 @@ class DragController {
             document.body.appendChild(state.ghost);
             document.body.classList.add('drag-active');
         }
+
         state.copy = Keys.command(event);
         const ghost = /** @type {HTMLElement} */ (state.ghost);
         ghost.style.left = `${event.clientX + 14}px`;
@@ -110,20 +116,24 @@ class DragController {
     #release(event) {
         const state = this.#state;
         const panels = this.#panels();
+
         if (!state || !panels) {
             this.#cleanup();
             return;
         }
+
         if (!state.dragging) {
             this.#cleanup();
             panels[state.side].clickReleased();
             return;
         }
+
         event.preventDefault();
         event.stopPropagation();
         const target = state.target;
         const copy = Keys.command(event);
         this.#cleanup();
+
         if (target) {
             this.#onDrop(state.side, state.names, target, !copy);
         }
@@ -135,15 +145,18 @@ class DragController {
      */
     #key(event) {
         const state = this.#state;
+
         if (!state?.dragging) {
             return;
         }
+
         if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
             this.#cancel();
             return;
         }
+
         if (event.key === 'Control') {
             state.copy = event.type === 'keydown';
             this.#label();
@@ -152,9 +165,11 @@ class DragController {
 
     #label() {
         const state = this.#state;
+
         if (!state?.ghost) {
             return;
         }
+
         const verb = I18n.t(state.copy ? 'drag.copy' : 'drag.move');
         const what = state.names.length === 1
             ? state.names[0]

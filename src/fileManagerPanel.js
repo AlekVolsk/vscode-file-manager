@@ -74,24 +74,32 @@ class FileManagerPanel {
     static async open(context, reuseExisting = false) {
         const fromFileManager = [...FileManagerPanel.#instances].some((instance) => instance.#panel.active);
         const existing = FileManagerPanel.#lastActive ?? FileManagerPanel.#instances.values().next().value;
+
         if (existing && (reuseExisting || !fromFileManager)) {
             existing.#panel.reveal(existing.#panel.viewColumn);
             return;
         }
+
         FileManagerPanel.trackOpenTabs();
         const pending = FileManagerPanel.#pendingTab;
+
         if (!existing && pending) {
             await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
             const groupIndex = vscode.window.tabGroups.all.indexOf(pending.group);
+
             for (let index = 0; index < groupIndex; index++) {
                 await vscode.commands.executeCommand('workbench.action.focusNextGroup');
             }
+
             const tabCount = pending.group.tabs.length;
+
             for (let index = 0; index < tabCount && !pending.isActive; index++) {
                 await vscode.commands.executeCommand('workbench.action.nextEditorInGroup');
             }
+
             return;
         }
+
         const panel = vscode.window.createWebviewPanel(
             Config.VIEW_TYPE,
             Config.PANEL_TITLE,
@@ -111,14 +119,11 @@ class FileManagerPanel {
         if (!(resource instanceof vscode.Uri) || resource.scheme !== 'file') {
             return;
         }
+
         const target = resource.fsPath;
-        let isDirectory = false;
-        try {
-            isDirectory = (await fs.promises.stat(target)).isDirectory();
-        } catch {
-            isDirectory = false;
-        }
+        const isDirectory = await fs.promises.stat(target).then((stats) => stats.isDirectory(), () => false);
         let instance = FileManagerPanel.#lastActive ?? FileManagerPanel.#instances.values().next().value;
+
         if (!instance) {
             const panel = vscode.window.createWebviewPanel(
                 Config.VIEW_TYPE, Config.PANEL_TITLE, vscode.ViewColumn.Active,
@@ -126,12 +131,14 @@ class FileManagerPanel {
             );
             instance = new FileManagerPanel(panel, context, {});
         }
+
         instance.#pendingExplorer = {
             side,
             folder: isDirectory ? target : path.dirname(target),
             focusName: isDirectory ? null : path.basename(target),
         };
         instance.#panel.reveal(instance.#panel.viewColumn);
+
         if (instance.#ready) {
             await instance.#navigateFromExplorer();
         }
@@ -142,20 +149,25 @@ class FileManagerPanel {
         if (!(resource instanceof vscode.Uri) || resource.scheme !== 'file') {
             return;
         }
+
         try {
             const target = resource.fsPath;
             const folder = (await fs.promises.stat(target)).isDirectory() ? target : path.dirname(target);
             const terminal = vscode.window.activeTerminal;
+
             if (!terminal) {
                 vscode.window.createTerminal({ cwd: folder }).show();
                 return;
             }
+
             const shell = FileManagerPanel.#shellKindOf(terminal);
             const argument = TerminalArgument.format(folder, shell);
+
             if (argument === null) {
                 void vscode.window.showErrorMessage(I18n.t('error.terminalUnsafe', { name: folder }));
                 return;
             }
+
             const command = shell === 'cmd' ? 'cd /d' : shell === 'powershell' ? 'cd -LiteralPath' : 'cd --';
             terminal.sendText(`${command} ${argument}`, true);
             terminal.show();
@@ -170,6 +182,7 @@ class FileManagerPanel {
     async #navigateFromExplorer() {
         const request = this.#pendingExplorer;
         this.#pendingExplorer = null;
+
         if (request) {
             await this.#sessions[request.side].navigate(request.folder, request.focusName);
             this.#savePaths();
@@ -183,13 +196,16 @@ class FileManagerPanel {
      */
     static runAction(action) {
         const active = [...FileManagerPanel.#instances].find((instance) => instance.#panel.active);
+
         if (!active || typeof action !== 'string') {
             return;
         }
+
         if (action === 'close') {
             active.#panel.dispose();
             return;
         }
+
         void active.#panel.webview.postMessage({ type: 'action', action });
     }
 
@@ -203,12 +219,15 @@ class FileManagerPanel {
         const paths = /** @type {{ paths?: Partial<Record<Side, unknown>> } | null} */ (webviewState)?.paths ?? {};
         /** @type {Partial<Record<Side, string>>} */
         const restoredPaths = {};
+
         for (const side of /** @type {Side[]} */ (['left', 'right'])) {
             const restoredPath = paths[side];
+
             if (typeof restoredPath === 'string') {
                 restoredPaths[side] = restoredPath;
             }
         }
+
         new FileManagerPanel(panel, context, restoredPaths);
     }
 
@@ -229,10 +248,16 @@ class FileManagerPanel {
             if (message.type === 'listing' && message.isNewFolder && typeof message.path === 'string') {
                 this.#updateHistory(message.side === 'right' ? 'right' : 'left', message.path, false);
             }
+
             if (message.type === 'historyMissing' && typeof message.path === 'string') {
                 this.#updateHistory(message.side === 'right' ? 'right' : 'left', message.path, true);
                 return;
             }
+
+            if (message.type === 'error' && message.alert === true && typeof message.message === 'string') {
+                void vscode.window.showErrorMessage(message.message);
+            }
+
             void this.#panel.webview.postMessage(message);
         };
         this.#sessions = {
@@ -256,6 +281,7 @@ class FileManagerPanel {
                 if (event.affectsConfiguration('workbench.iconTheme')) {
                     void this.#sendIconTheme();
                 }
+
                 if (event.affectsConfiguration('fileManager.language')
                     || event.affectsConfiguration('fileManager.customTranslationsFile')) {
                     I18n.load(context.extensionPath);
@@ -276,127 +302,158 @@ class FileManagerPanel {
         if (this.#operations.handle(message)) {
             return;
         }
+
         /** @type {unknown} */
         const side = message?.side;
         const session = side === 'left' || side === 'right' ? this.#sessions[side] : null;
+
         switch (message?.type) {
-            case 'close':
-                this.#panel.dispose();
-                break;
-            case 'ready':
-                await this.#start();
-                break;
-            case 'addFavorite': {
-                const folder = this.#sessions[side === 'right' ? 'right' : 'left'].path;
-                const entries = this.#favorites();
-                if (folder && !entries.includes(folder)) {
-                    this.#writeFavorites([...entries, folder]);
-                }
-                break;
+        case 'close':
+            this.#panel.dispose();
+            break;
+        case 'ready':
+            await this.#start();
+            break;
+        case 'addFavorite': {
+            const folder = this.#sessions[side === 'right' ? 'right' : 'left'].path;
+            const entries = this.#favorites();
+
+            if (folder && !entries.includes(folder)) {
+                this.#writeFavorites([...entries, folder]);
             }
-            case 'clearFavorites':
-                this.#writeFavorites([]);
-                break;
-            case 'clearHistory':
-                if (side === 'left' || side === 'right') {
-                    this.#writeHistory(this.#identity(side), []);
+
+            break;
+        }
+        case 'clearFavorites':
+            this.#writeFavorites([]);
+            break;
+        case 'clearHistory':
+            if (side === 'left' || side === 'right') {
+                this.#writeHistory(this.#identity(side), []);
+            }
+
+            return;
+        case 'panelFocus':
+            await vscode.commands.executeCommand('setContext', 'fileManager.panelFocused', message.focused === true);
+            break;
+        case 'refresh':
+            await session?.refreshNow(true);
+            break;
+        case 'navigate':
+            if (session && typeof message.path === 'string') {
+                const focusName = typeof message.focusName === 'string' ? message.focusName : null;
+                await session.navigate(message.path, focusName);
+                this.#savePaths();
+            }
+
+            break;
+        case 'submitPath':
+            if (session && typeof message.path === 'string') {
+                await session.navigateTypedPath(message.path);
+                this.#savePaths();
+            }
+
+            break;
+        case 'openAsArchive':
+            if (session && typeof message.name === 'string' && !NameValidator.problemOf(message.name)) {
+                try {
+                    await session.openAsArchive(message.name);
+                } catch (error) {
+                    const reason = Common.errorMessage(error);
+                    const unsupported = /cannot open.*as.*archive|is not archive|unsupported archive container/i
+                        .test(reason);
+                    void vscode.window.showErrorMessage(I18n.t('error.openAsArchive', {
+                        name: message.name,
+                        reason: unsupported ? I18n.t('error.notArchiveContainer') : reason,
+                    }));
                 }
-                return;
-            case 'panelFocus':
-                await vscode.commands.executeCommand('setContext', 'fileManager.panelFocused', message.focused === true);
-                break;
-            case 'refresh':
-                await session?.refreshNow(true);
-                break;
-            case 'navigate':
-                if (session && typeof message.path === 'string') {
-                    const focusName = typeof message.focusName === 'string' ? message.focusName : null;
-                    await session.navigate(message.path, focusName);
-                    this.#savePaths();
-                }
-                break;
-            case 'openAsArchive':
-                if (session && typeof message.name === 'string' && !NameValidator.problemOf(message.name)) {
-                    try {
-                        await session.openAsArchive(message.name);
-                    } catch (error) {
-                        const reason = Common.errorMessage(error);
-                        const unsupported = /cannot open.*as.*archive|is not archive|unsupported archive container/i
-                            .test(reason);
-                        void vscode.window.showErrorMessage(I18n.t('error.openAsArchive', {
-                            name: message.name,
-                            reason: unsupported ? I18n.t('error.notArchiveContainer') : reason,
-                        }));
-                    }
-                }
-                break;
-            case 'openFile':
-                if (session && typeof message.name === 'string') {
-                    await this.#openFile(session, message.name, message.asFile === true);
-                }
-                break;
-            case 'copyContextText':
-                if (typeof message.text === 'string') {
-                    await vscode.env.clipboard.writeText(message.text);
-                }
-                break;
-            case 'terminalContext':
-                if (session?.path && !session.isInArchive) {
-                    const dir = session.path;
-                    if (!message.contextTarget && (typeof message.names?.[0] !== 'string'
+            }
+
+            break;
+        case 'openFile':
+            if (session && typeof message.name === 'string') {
+                await this.#openFile(session, message.name, message.asFile === true);
+            }
+
+            break;
+        case 'copyContextText':
+            if (typeof message.text === 'string') {
+                await vscode.env.clipboard.writeText(message.text);
+            }
+
+            break;
+        case 'terminalFolder':
+            if (session?.path && !session.isInArchive) {
+                await FileManagerPanel.goToTerminal(vscode.Uri.file(session.path));
+            }
+
+            break;
+        case 'terminalContext':
+            if (session?.path && !session.isInArchive) {
+                const dir = session.path;
+
+                if (!message.contextTarget && (typeof message.names?.[0] !== 'string'
                         || NameValidator.problemOf(message.names[0]))) {
-                        break;
-                    }
-                    const target = message.contextTarget === 'parent' ? path.dirname(dir)
-                        : message.contextTarget === 'current' ? dir
-                        : path.join(dir, String(message.names?.[0] ?? ''));
-                    await FileManagerPanel.goToTerminal(vscode.Uri.file(target));
+                    break;
                 }
-                break;
-            case 'revealContext':
-                if (session?.path && !session.isInArchive && FileManagerPanel.#canRevealInOs()) {
-                    const dir = session.path;
-                    if (!message.contextTarget && (typeof message.names?.[0] !== 'string'
+
+                const target = message.contextTarget === 'parent' ? path.dirname(dir)
+                    : message.contextTarget === 'current' ? dir
+                        : path.join(dir, String(message.names?.[0] ?? ''));
+                await FileManagerPanel.goToTerminal(vscode.Uri.file(target));
+            }
+
+            break;
+        case 'revealContext':
+            if (session?.path && !session.isInArchive && FileManagerPanel.#canRevealInOs()) {
+                const dir = session.path;
+
+                if (!message.contextTarget && (typeof message.names?.[0] !== 'string'
                         || NameValidator.problemOf(message.names[0]))) {
-                        break;
-                    }
-                    const target = message.contextTarget === 'parent' ? path.dirname(dir)
-                        : message.contextTarget === 'current' ? dir
+                    break;
+                }
+
+                const target = message.contextTarget === 'parent' ? path.dirname(dir)
+                    : message.contextTarget === 'current' ? dir
                         : path.join(dir, String(message.names?.[0] ?? ''));
-                    await vscode.commands.executeCommand(
-                        vscode.env.remoteName === 'wsl' ? 'remote-wsl.revealInExplorer' : 'revealFileInOS',
-                        vscode.Uri.file(target),
-                    );
-                }
-                break;
-            case 'pasteToTerminal':
-                if (session && typeof message.name === 'string') {
-                    FileManagerPanel.#pasteToTerminal(session, message.name, message.pathKind);
-                }
-                break;
-            case 'countFolderSizes':
-                if (session && Array.isArray(message.names)) {
-                    const names = message.names.filter((/** @type {unknown} */ name) => typeof name === 'string');
-                    session.countFolderSizes(names);
-                }
-                break;
-            case 'cancelFolderSizes':
-                session?.cancelFolderSizes();
-                break;
-            case 'swapPanels':
-                this.#swapPanels();
-                break;
-            case 'revealInOs':
-                if (session) {
-                    await this.#revealInOs(session, typeof message.name === 'string' ? message.name : null);
-                }
-                break;
-            case 'saveViewState':
-                await this.#context.globalState.update(Config.GLOBAL_STATE_KEY, message.state);
-                break;
-            case 'updateSetting':
-                await FileManagerPanel.#updateSetting(message.key, message.value);
-                break;
+                await vscode.commands.executeCommand(
+                    vscode.env.remoteName === 'wsl' ? 'remote-wsl.revealInExplorer' : 'revealFileInOS',
+                    vscode.Uri.file(target),
+                );
+            }
+
+            break;
+        case 'pasteToTerminal':
+            if (session && typeof message.name === 'string') {
+                FileManagerPanel.#pasteToTerminal(session, message.name, message.pathKind);
+            }
+
+            break;
+        case 'countFolderSizes':
+            if (session && Array.isArray(message.names)) {
+                const names = message.names.filter((/** @type {unknown} */ name) => typeof name === 'string');
+                session.countFolderSizes(names);
+            }
+
+            break;
+        case 'cancelFolderSizes':
+            session?.cancelFolderSizes();
+            break;
+        case 'swapPanels':
+            this.#swapPanels();
+            break;
+        case 'revealInOs':
+            if (session) {
+                await this.#revealInOs(session, typeof message.name === 'string' ? message.name : null);
+            }
+
+            break;
+        case 'saveViewState':
+            await this.#context.globalState.update(Config.GLOBAL_STATE_KEY, message.state);
+            break;
+        case 'updateSetting':
+            await FileManagerPanel.#updateSetting(message.key, message.value);
+            break;
         }
     }
 
@@ -433,23 +490,25 @@ class FileManagerPanel {
         const projectFolder = vscode.workspace.workspaceFolders?.[0]?.uri;
         const project = projectFolder?.scheme === 'file' ? projectFolder.fsPath : Platform.homeDirectory();
         const remembered = currentPath ?? this.#restoredPaths[side];
+
         if (remembered !== undefined) {
             return [remembered, project];
         }
+
         switch (vscode.workspace.getConfiguration('fileManager').get('startFolder')) {
-            case 'home':
-                return [Platform.homeDirectory()];
-            case 'project':
-                return [project];
-            case 'root':
-                return [Platform.kind === 'win' ? '' : '/'];
-            default: {
-                const saved = /** @type {Partial<Record<Side, string>>} */ (
-                    this.#context.workspaceState.get(Config.WORKSPACE_STATE_KEY) ?? {}
-                );
-                const savedPath = saved[side];
-                return typeof savedPath === 'string' ? [savedPath, project] : [project];
-            }
+        case 'home':
+            return [Platform.homeDirectory()];
+        case 'project':
+            return [project];
+        case 'root':
+            return [Platform.kind === 'win' ? '' : '/'];
+        default: {
+            const saved = /** @type {Partial<Record<Side, string>>} */ (
+                this.#context.workspaceState.get(Config.WORKSPACE_STATE_KEY) ?? {}
+            );
+            const savedPath = saved[side];
+            return typeof savedPath === 'string' ? [savedPath, project] : [project];
+        }
         }
     }
 
@@ -480,6 +539,7 @@ class FileManagerPanel {
         const valid = (key === 'tableScale' && Number.isInteger(value))
             || ((key === 'hideExtensionOnRename' || key === 'unpackIntoSubfolder') && typeof value === 'boolean')
             || (key === 'packFormat' && (value === 'zip' || value === 'tgz' || value === 'tar'));
+
         if (valid) {
             await vscode.workspace.getConfiguration('fileManager')
                 .update(/** @type {string} */ (key), value, vscode.ConfigurationTarget.Global);
@@ -496,12 +556,15 @@ class FileManagerPanel {
         if (session.path === null || session.isInArchive || name.includes('/') || name.includes('\\')) {
             return;
         }
+
         const filePath = path.join(session.path, name);
+
         if (ArchiveCatalog.formatOf(name) && !asFile) {
             await session.navigate(filePath, null);
             this.#savePaths();
             return;
         }
+
         try {
             await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(filePath), { preview: false });
         } catch (error) {
@@ -520,24 +583,31 @@ class FileManagerPanel {
      */
     static #pasteToTerminal(session, name, pathKind) {
         const dir = session.path;
+
         if (dir === null || dir === '' || session.isInArchive || /[\\/]/.test(name)) {
             return;
         }
+
         if (pathKind !== 'name' && pathKind !== 'project' && pathKind !== 'absolute') {
             return;
         }
+
         const terminal = vscode.window.activeTerminal;
+
         if (!terminal) {
             void vscode.window.showWarningMessage(I18n.t('error.noTerminal'));
             return;
         }
+
         const entryPath = name === '..' ? path.dirname(dir) : path.join(dir, name);
         const text = pathKind === 'name' ? name : FileManagerPanel.#terminalPath(entryPath, pathKind);
         const argument = TerminalArgument.format(text, FileManagerPanel.#shellKindOf(terminal));
+
         if (argument === null) {
             void vscode.window.showErrorMessage(I18n.t('error.terminalUnsafe', { name }));
             return;
         }
+
         terminal.sendText(`${argument} `, false);
         terminal.show();
     }
@@ -553,6 +623,7 @@ class FileManagerPanel {
         if (pathKind === 'absolute') {
             return entryPath;
         }
+
         const folders = (vscode.workspace.workspaceFolders ?? [])
             .filter((folder) => folder.uri.scheme === 'file')
             .map((folder) => folder.uri.fsPath);
@@ -629,9 +700,11 @@ class FileManagerPanel {
      */
     async #revealInOs(session, cursorName) {
         const dir = session.path;
+
         if (dir === null || dir === '' || session.isInArchive || !FileManagerPanel.#canRevealInOs()) {
             return;
         }
+
         try {
             const target = cursorName === '..' ? path.dirname(dir)
                 : cursorName && !NameValidator.problemOf(cursorName) ? path.join(dir, cursorName) : dir;
@@ -653,9 +726,11 @@ class FileManagerPanel {
     /** @param {'first' | 'second'} identity */
     #history(identity) {
         const stored = this.#context.globalState.get(FileManagerPanel.#historyKey);
+
         if (!stored || typeof stored !== 'object' || !(identity in stored)) {
             return [];
         }
+
         /** @type {unknown} */
         const values = Reflect.get(stored, identity);
         return Array.isArray(values)
@@ -682,6 +757,7 @@ class FileManagerPanel {
         const histories = { first: this.#history('first'), second: this.#history('second') };
         histories[identity] = entries;
         void this.#context.globalState.update(FileManagerPanel.#historyKey, histories);
+
         for (const instance of FileManagerPanel.#instances) {
             instance.#sendHistories();
         }
@@ -697,6 +773,7 @@ class FileManagerPanel {
     /** @param {string[]} entries */
     #writeFavorites(entries) {
         void this.#context.globalState.update(FileManagerPanel.#favoritesKey, entries);
+
         for (const instance of FileManagerPanel.#instances) {
             instance.#sendFavorites();
         }
@@ -710,6 +787,7 @@ class FileManagerPanel {
 
     #sendHistories() {
         this.#sendFavorites();
+
         for (const side of /** @type {Side[]} */ (['left', 'right'])) {
             void this.#panel.webview.postMessage({
                 type: 'history', side, entries: this.#history(this.#identity(side)), leftIdentity: this.#leftIdentity,
@@ -729,10 +807,12 @@ class FileManagerPanel {
         this.#iconThemeWatcher?.close();
         this.#iconThemeWatcher = null;
         const root = theme ? theme.extensionUri : null;
+
         if (root?.toString() !== this.#iconThemeRoot?.toString()) {
             this.#iconThemeRoot = root;
             this.#applyWebviewOptions();
         }
+
         if (theme) {
             try {
                 this.#iconThemeWatcher = fs.watch(
@@ -744,6 +824,7 @@ class FileManagerPanel {
                 this.#iconThemeWatcher = null;
             }
         }
+
         this.#panel.webview.postMessage({ type: 'iconTheme', theme: theme ? theme.theme : null, error });
     }
 
@@ -752,25 +833,31 @@ class FileManagerPanel {
             vscode.Uri.joinPath(this.#context.extensionUri, 'media'),
             vscode.Uri.joinPath(this.#context.extensionUri, 'images'),
         ];
+
         if (this.#iconThemeRoot) {
             roots.push(this.#iconThemeRoot);
         }
+
         this.#panel.webview.options = { enableScripts: true, localResourceRoots: roots };
     }
 
     #dispose() {
         FileManagerPanel.#instances.delete(this);
+
         if (FileManagerPanel.#lastActive === this) {
             FileManagerPanel.#lastActive = null;
         }
+
         this.#operations.dispose();
         this.#sessions.left.dispose();
         this.#sessions.right.dispose();
         this.#iconThemeWatcher?.close();
         this.#windowsShell?.dispose();
+
         for (const disposable of this.#disposables) {
             disposable.dispose();
         }
+
         this.#disposables = [];
     }
 }

@@ -1,4 +1,5 @@
 // @ts-check
+/* exported HelpView */
 'use strict';
 
 /**
@@ -35,6 +36,7 @@ class HelpView {
         ['Alt+F5', 'help.key.altF5'],
         ['Alt+F9', 'help.key.altF9'],
         ['F10', 'help.key.f10'],
+        ['F12', 'help.key.f12'],
     ];
 
     /** both columns translated: "<key>.keys" names the gesture */
@@ -85,6 +87,7 @@ class HelpView {
         heading.textContent = title;
         const table = document.createElement('div');
         table.className = 'help-table';
+
         for (const [key, meaning] of rows) {
             const keyCell = document.createElement('div');
             keyCell.className = 'help-key';
@@ -93,6 +96,7 @@ class HelpView {
             meaningCell.textContent = meaning;
             table.append(keyCell, meaningCell);
         }
+
         section.append(heading, table);
         return section;
     }
@@ -116,6 +120,7 @@ class HelpView {
             [SvgIcons.COPY, 'toolbar.copy'],
             [SvgIcons.MOVE, 'toolbar.move'],
             [SvgIcons.PROPERTIES, 'toolbar.properties'],
+            [SvgIcons.TERMINAL, 'context.goToTerminal'],
             [SvgIcons.ATTRIBUTES, 'toolbar.attributes'],
             [SvgIcons.PACK, 'toolbar.pack'],
             [SvgIcons.UNPACK, 'toolbar.unpack'],
@@ -131,6 +136,7 @@ class HelpView {
         heading.textContent = I18n.t('help.toolbar');
         const table = document.createElement('div');
         table.className = 'help-table';
+
         for (const [icon, meaningKey] of buttons) {
             const iconCell = document.createElement('div');
             iconCell.className = 'help-icon';
@@ -139,6 +145,7 @@ class HelpView {
             meaningCell.textContent = I18n.t(meaningKey);
             table.append(iconCell, meaningCell);
         }
+
         section.append(heading, table);
         return section;
     }

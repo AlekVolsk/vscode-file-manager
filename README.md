@@ -34,7 +34,8 @@ A new tab opens both panels in the folder chosen by the `fileManager.startFolder
 - The extension and size columns fit their longest value in the folder. Drag a divider in the header to set a width by hand; double-click it to go back to the automatic width.
 - Ctrl+mouse wheel scales the panels, as in the editor; the scale is kept in the `fileManager.tableScale` setting.
 - Drag the line between the panels to resize them; double-click it for equal halves.
-- The path above the list is clickable: a click on a part of it opens that folder, a click after it lets you type a path (relative, `~` and paths to files work).
+- Click a breadcrumb to open its folder, or right-click it to copy the path up to that breadcrumb or the full path. Click after the breadcrumbs to type a path (relative, `~` and paths to files work).
+- The path field accepts Windows drive paths in WSL under `/mnt`, and Linux paths on Windows via the default WSL distribution. A Linux path under `/mnt/<drive>` maps directly to that Windows drive.
 - The list follows changes on disk while it is open. Folders on file systems that report no changes (WSL `/mnt/c`, network shares, FUSE) are polled.
 - The status line under each panel counts folders and files, selected and all, and their size.
 - File icons come from the active file icon theme.
@@ -96,6 +97,7 @@ The function keys work while a File Manager tab is active; elsewhere VS Code kee
 - `Alt+F5` — pack
 - `Alt+F9` — unpack
 - `F10` — close the tab
+- `F12` — switch the terminal to the active panel's folder
 
 ## Mouse
 
@@ -107,7 +109,7 @@ The function keys work while a File Manager tab is active; elsewhere VS Code kee
 
 ## Terminal
 
-**Go to Folder in Terminal** in the Explorer and File Manager context menus changes the active terminal's directory and focuses it, creating a terminal if needed. Files target their containing folder. The terminal must be at its shell prompt: running programs are not interrupted.
+**Go to Folder in Terminal** in the Explorer and File Manager context menus changes the active terminal's directory and focuses it, creating a terminal if needed. Files target their containing folder. The **Terminal** button after **Properties** uses that panel's folder, and `F12` uses the active panel's folder, regardless of the selection. These work at an empty shell prompt.
 
 Ctrl+Enter and Ctrl+double-click type the entry into the terminal that is active or was active last, at its cursor and followed by a space, without pressing Enter: it completes the command already typed there, e.g. `php` or `bash`. The terminal then takes the focus, so the next Enter runs the command there. The project folder of Ctrl+Shift is the workspace folder that holds the entry, the first workspace folder when none does, and the home folder without a workspace; `..` stands for the folder above. A name the shell would read as anything but text — spaces, quotes, `$`, `*`, `;` and the like — is quoted for the shell of the terminal (bash, zsh and other POSIX shells, PowerShell, cmd), and one starting with `-` gets `./` in front, so it is not taken for an option. Ctrl+Alt+Enter is a keybinding of the extension rather than a key of the panel: VS Code gives that key to Replace All of the Search view, and the keybinding keeps it from firing while the File Manager has the focus. Names with control characters are refused, since a line break would run the command line. Inside an archive and in the drive list there is nothing to paste.
 

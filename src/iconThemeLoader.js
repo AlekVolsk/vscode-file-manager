@@ -71,13 +71,17 @@ class IconThemeLoader {
      */
     static async load(webview) {
         const themeId = vscode.workspace.getConfiguration('workbench').get('iconTheme');
+
         if (typeof themeId !== 'string' || themeId === '') {
             return { theme: null, error: null };
         }
+
         const contribution = IconThemeLoader.#findContribution(themeId);
+
         if (!contribution) {
             return { theme: null, error: I18n.t('error.iconThemeMissing', { theme: themeId }) };
         }
+
         const themeFile = path.join(contribution.extensionPath, contribution.path);
         try {
             const text = await fs.promises.readFile(themeFile, 'utf8');
@@ -112,9 +116,11 @@ class IconThemeLoader {
      */
     static currentThemeExtensionUri() {
         const themeId = vscode.workspace.getConfiguration('workbench').get('iconTheme');
+
         if (typeof themeId !== 'string') {
             return null;
         }
+
         const contribution = IconThemeLoader.#findContribution(themeId);
         return contribution ? vscode.Uri.file(contribution.extensionPath) : null;
     }
@@ -129,10 +135,12 @@ class IconThemeLoader {
     static #findContribution(themeId) {
         for (const extension of vscode.extensions.all) {
             const themePath = IconThemeLoader.#themePathIn(extension.packageJSON, themeId);
+
             if (themePath !== null) {
                 return { extensionPath: extension.extensionPath, path: themePath };
             }
         }
+
         return IconThemeLoader.#findInstalled(themeId);
     }
 
@@ -153,14 +161,17 @@ class IconThemeLoader {
         const obsolete = IconThemeLoader.#obsoleteFolders(extensionsDir);
         const collator = new Intl.Collator(undefined, { numeric: true });
         folders.sort((a, b) => collator.compare(b, a));
+
         for (const folder of folders) {
             if (obsolete.has(folder)) {
                 continue;
             }
+
             const extensionPath = path.join(extensionsDir, folder);
             try {
                 const packageJson = JSON.parse(fs.readFileSync(path.join(extensionPath, 'package.json'), 'utf8'));
                 const themePath = IconThemeLoader.#themePathIn(packageJson, themeId);
+
                 if (themePath !== null) {
                     return { extensionPath, path: themePath };
                 }
@@ -168,6 +179,7 @@ class IconThemeLoader {
                 continue;
             }
         }
+
         return null;
     }
 
@@ -192,9 +204,11 @@ class IconThemeLoader {
      */
     static #themePathIn(packageJson, themeId) {
         const themes = packageJson?.contributes?.iconThemes;
+
         if (!Array.isArray(themes)) {
             return null;
         }
+
         const theme = themes.find((candidate) => candidate?.id === themeId);
         return theme && typeof theme.path === 'string' ? theme.path : null;
     }
@@ -208,6 +222,7 @@ class IconThemeLoader {
     static #definitions(source, themeDir, webview) {
         /** @type {Record<string, IconDefinition>} */
         const definitions = {};
+
         for (const [id, definition] of Object.entries(source)) {
             if (typeof definition?.iconPath === 'string') {
                 definitions[id] = { src: IconThemeLoader.#webviewUri(webview, themeDir, definition.iconPath) };
@@ -220,6 +235,7 @@ class IconThemeLoader {
                 };
             }
         }
+
         return definitions;
     }
 
@@ -269,23 +285,29 @@ class IconThemeLoader {
         const byExtension = {};
         /** @type {Record<string, string>} */
         const byFileName = {};
+
         for (const extension of vscode.extensions.all) {
             const languages = extension.packageJSON?.contributes?.languages;
+
             if (!Array.isArray(languages)) {
                 continue;
             }
+
             for (const language of languages) {
                 if (typeof language?.id !== 'string') {
                     continue;
                 }
+
                 for (const fileExtension of language.extensions ?? []) {
                     byExtension[String(fileExtension).replace(/^\./, '').toLowerCase()] ??= language.id;
                 }
+
                 for (const fileName of language.filenames ?? []) {
                     byFileName[String(fileName).toLowerCase()] ??= language.id;
                 }
             }
         }
+
         return { byExtension, byFileName };
     }
 
@@ -297,11 +319,14 @@ class IconThemeLoader {
         if (!source) {
             return undefined;
         }
+
         /** @type {Record<string, string>} */
         const result = {};
+
         for (const [key, value] of Object.entries(source)) {
             result[key.toLowerCase()] = value;
         }
+
         return result;
     }
 

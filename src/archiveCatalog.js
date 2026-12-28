@@ -23,12 +23,15 @@ class ArchiveCatalog {
      */
     static formatOf(name) {
         const lower = name.toLowerCase();
+
         if (lower.endsWith('.zip')) {
             return 'zip';
         }
+
         if (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) {
             return 'tgz';
         }
+
         return lower.endsWith('.tar') ? 'tar' : null;
     }
 
@@ -39,12 +42,14 @@ class ArchiveCatalog {
      */
     static async read(archivePath, cancellation) {
         const listing = new ArchiveListing();
+
         if (ArchiveCatalog.formatOf(archivePath) === 'zip') {
             await ArchiveCatalog.forEachZipEntry(archivePath, async (entry, name) => {
                 listing.add(ArchiveCatalog.#zipItem(entry, name));
             });
             return listing;
         }
+
         await TarReader.read(archivePath, async (entry) => {
             listing.add({
                 path: entry.path,

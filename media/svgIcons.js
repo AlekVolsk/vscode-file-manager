@@ -1,4 +1,5 @@
 // @ts-check
+/* exported SvgIcons */
 'use strict';
 
 /**
@@ -27,6 +28,7 @@ class SvgIcons {
     static COPY = SvgIcons.#svg('M5.5 4.5h7v9h-7zM3.5 11.5v-9h7');
     static MOVE = SvgIcons.#svg('M1.5 8h8.5M7.5 5.5L10 8l-2.5 2.5M12.5 3v10');
     static PROPERTIES = SvgIcons.#svg('M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM8 7v4.5M8 4.6v.8');
+    static TERMINAL = SvgIcons.#svg('M1.5 3.5h13v9h-13zM4 6l2 2-2 2M8 10h3.5');
     static ATTRIBUTES = SvgIcons.#svg('M2 4h12M2 8h12M2 12h12M5.5 2.5v3M10.5 6.5v3M7 10.5v3');
     static PACK = SvgIcons.#svg('M2.5 5.5h11v8h-11zM2.5 5.5l1.5-3h8l1.5 3M8 7v4M6.5 9.5L8 11l1.5-1.5');
     static UNPACK = SvgIcons.#svg('M2.5 5.5h11v8h-11zM2.5 5.5l1.5-3h8l1.5 3M8 11V7M6.5 8.5L8 7l1.5 1.5');
@@ -52,7 +54,7 @@ class SvgIcons {
      * @returns {string}
      */
     static #svg(path) {
-        return `<svg class="svg-icon" viewBox="0 0 16 16" aria-hidden="true">`
+        return '<svg class="svg-icon" viewBox="0 0 16 16" aria-hidden="true">'
             + `<path d="${path}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
     }
 }

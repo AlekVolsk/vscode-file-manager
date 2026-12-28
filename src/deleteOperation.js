@@ -69,17 +69,20 @@ class DeleteOperation {
         try {
             if (!this.#toTrash) {
                 this.#report('scanning', '');
+
                 for (const entryPath of this.#paths) {
                     await this.#countEntries(entryPath);
                 }
             } else {
                 this.#totalEntries = this.#paths.length;
             }
+
             for (const entryPath of this.#paths) {
                 this.#throwIfCancelled();
                 const removed = this.#toTrash
                     ? await this.#moveToTrash(entryPath)
                     : await this.#removeTree(entryPath);
+
                 if (removed) {
                     summary.done++;
                 } else {
@@ -90,6 +93,7 @@ class DeleteOperation {
             if (!(error instanceof OperationAborted)) {
                 throw error;
             }
+
             summary.cancelled = true;
         }
         return summary;
@@ -124,20 +128,25 @@ class DeleteOperation {
         const statted = await this.#retry.attempt(name, async () => {
             stats = await fs.promises.lstat(entryPath);
         });
+
         if (!statted || stats === null) {
             return false;
         }
+
         if (!(/** @type {fs.Stats} */ (stats)).isDirectory()) {
             return this.#removeLeaf(entryPath);
         }
+
         /** @type {fs.Dirent[]} */
         let children = [];
         const listed = await this.#retry.attempt(name, async () => {
             children = await fs.promises.readdir(entryPath, { withFileTypes: true });
         });
+
         if (!listed) {
             return false;
         }
+
         const folders = children.filter((child) => child.isDirectory());
         const leaves = children.filter((child) => !child.isDirectory());
         const leafResults = await Common.mapLimited(
@@ -146,13 +155,16 @@ class DeleteOperation {
             (leaf) => this.#removeLeaf(path.join(entryPath, leaf.name)),
         );
         let complete = leafResults.every((removed) => removed);
+
         for (const folder of folders) {
             const removed = await this.#removeTree(path.join(entryPath, folder.name));
             complete = complete && removed;
         }
+
         if (!complete) {
             return false;
         }
+
         this.#report('deleting', name);
         const removed = await this.#retry.attempt(name, () => fs.promises.rmdir(entryPath));
         this.#removedEntries++;
@@ -183,6 +195,7 @@ class DeleteOperation {
             if (Platform.kind !== 'win' || Common.errorCode(error) !== 'EPERM') {
                 throw error;
             }
+
             await fs.promises.chmod(entryPath, 0o666);
             await fs.promises.unlink(entryPath);
         }
@@ -196,11 +209,14 @@ class DeleteOperation {
         this.#throwIfCancelled();
         this.#totalEntries++;
         const stats = await fs.promises.lstat(entryPath).catch(() => null);
+
         if (!stats?.isDirectory()) {
             return;
         }
+
         this.#report('scanning', entryPath);
         const names = await fs.promises.readdir(entryPath).catch(() => []);
+
         for (const name of names) {
             await this.#countEntries(path.join(entryPath, name));
         }

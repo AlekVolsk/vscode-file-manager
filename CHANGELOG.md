@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.1 - 2026-12-28
+
+- Breadcrumb context menus copy the full path or the path up to the clicked segment.
+- The path field accepts Windows drive paths in WSL and Linux paths on Windows, keeping the previous folder if navigation fails.
+- F12 and the Terminal toolbar button switch the active terminal to the panel's folder, creating a terminal if needed.
+- Added development tools to improve product code quality.
+
 ## 1.4.0 - 2026-12-04
 
 - Bundled 7-Zip powers archive browsing, extraction, creation and testing through a dedicated archive layer. Bundling the binaries for all supported platforms increases the extension package from about 0.5 MB to 12 MB — sorry about the size.

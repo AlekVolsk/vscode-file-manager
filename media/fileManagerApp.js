@@ -1,4 +1,5 @@
 // @ts-check
+/* exported FileManagerApp */
 'use strict';
 
 /**
@@ -110,7 +111,7 @@ class FileManagerApp {
         );
         this.#operations = new OperationsController({
             post: (message) => this.#api.postMessage(message),
-            panel: (side) => /** @type {{ left: PanelView, right: PanelView }} */ (this.#panels)[side],
+            panel: (side) => /** @type {{ left: PanelView, right: PanelView }} */(this.#panels)[side],
             platformKind: () => this.#platformKind,
             settings: () => this.#settings,
             updateSetting: (key, value) => this.#updateSetting(key, value),
@@ -147,83 +148,99 @@ class FileManagerApp {
             this.#init(message.platform, message.viewState ?? this.#api.getState());
             this.#panels?.left.setRevealAvailable(message.capabilities?.revealInOs === true);
             this.#panels?.right.setRevealAvailable(message.capabilities?.revealInOs === true);
+
             for (const queued of this.#queuedMessages.splice(0)) {
                 this.#onMessage(queued);
             }
+
             return;
         }
+
         if (this.#operations.handleMessage(message)) {
             return;
         }
+
         if (message?.type === 'settings') {
             this.#settings = { ...this.#settings, ...message.settings };
             this.#applyFontSize();
             this.#applyVisibility();
             return;
         }
+
         if (message?.type === 'workspaceFolders' && this.#panels) {
             this.#workspaceFolders = message.folders;
             this.#panels.left.setWorkspaceFolders(message.folders);
             this.#panels.right.setWorkspaceFolders(message.folders);
             return;
         }
+
         if (message?.type === 'iconTheme') {
             this.#icons.setTheme(message.theme);
             this.#rerenderIcons();
+
             if (message.error) {
                 this.#panels?.left.showError(message.error);
             }
+
             return;
         }
+
         if (!this.#panels) {
             this.#queuedMessages.push(message);
             return;
         }
+
         if (message?.type === 'panelsSwapped') {
             this.#onPanelsSwapped();
             return;
         }
+
         if (message?.type === 'action') {
             void this.#runAction(String(message.action));
             return;
         }
+
         /** @type {unknown} */
         const side = message?.side;
         const panel = side === 'left' || side === 'right' ? this.#panels[side] : null;
+
         if (!panel) {
             return;
         }
+
         switch (message.type) {
-            case 'favorites':
-                panel.setFavorites(message.entries);
-                break;
-            case 'history':
-                this.#leftIdentity = message.leftIdentity;
-                panel.setHistory(message.entries);
+        case 'favorites':
+            panel.setFavorites(message.entries);
+            break;
+        case 'history':
+            this.#leftIdentity = message.leftIdentity;
+            panel.setHistory(message.entries);
+            this.#scheduleSave();
+            break;
+        case 'listing':
+            this.#listMenu.close();
+            panel.setListing(message);
+
+            if (message.isNewFolder) {
                 this.#scheduleSave();
-                break;
-            case 'listing':
-                this.#listMenu.close();
-                panel.setListing(message);
-                if (message.isNewFolder) {
-                    this.#scheduleSave();
-                }
-                break;
-            case 'error':
-                panel.showError(message.message);
-                break;
-            case 'folderSize':
-                panel.setFolderSize(message);
-                break;
-            case 'folderSizesReset':
-                panel.resetFolderSizes();
-                break;
-            case 'folderSizesCancelled':
-                panel.folderSizesCancelled();
-                break;
-            case 'notice':
-                panel.showLoading(message.message);
-                break;
+            }
+
+            break;
+        case 'error':
+            panel.showError(message.message);
+            break;
+        case 'folderSize':
+            panel.setFolderSize(message);
+            break;
+        case 'folderSizesReset':
+            panel.resetFolderSizes();
+            break;
+        case 'folderSizesCancelled':
+            panel.folderSizesCancelled();
+            break;
+        case 'notice':
+            panel.showLoading(message.message);
+            break;
         }
     }
 
@@ -235,6 +252,7 @@ class FileManagerApp {
         if (this.#panels) {
             return;
         }
+
         this.#root.innerHTML = '<div class="panes"><div class="panel-slot left"></div>'
             + '<div class="splitter"></div>'
             + '<div class="panel-slot right"></div></div>';
@@ -247,13 +265,15 @@ class FileManagerApp {
         };
         this.#panels.left.applyViewState(viewState?.panels?.left);
         this.#panels.right.applyViewState(viewState?.panels?.right);
+
         if (typeof viewState?.ratio === 'number') {
             this.#ratio = Math.min(FileManagerApp.#MAX_RATIO, Math.max(FileManagerApp.#MIN_RATIO, viewState.ratio));
         }
+
         this.#applyRatio();
         this.#platformKind = platform.kind;
         this.#applyFontSize();
-        this.#bindSplitter(/** @type {HTMLElement} */ (this.#root.querySelector('.splitter')));
+        this.#bindSplitter(/** @type {HTMLElement} */(this.#root.querySelector('.splitter')));
         this.#activate(viewState?.active === 'right' ? 'right' : 'left');
         this.#applyVisibility();
     }
@@ -266,6 +286,7 @@ class FileManagerApp {
         this.#panels?.left.setVisibility(visibility);
         this.#panels?.right.setVisibility(visibility);
         const bar = /** @type {HTMLElement | null} */ (this.#root.querySelector('.function-bar'));
+
         if (bar) {
             bar.hidden = visibility.functionBar === false;
         }
@@ -277,6 +298,7 @@ class FileManagerApp {
     #buildFunctionBar() {
         const bar = document.createElement('div');
         bar.className = 'function-bar';
+
         for (const item of FileManagerApp.#FUNCTION_BUTTONS) {
             const button = document.createElement('button');
             button.type = 'button';
@@ -286,6 +308,7 @@ class FileManagerApp {
             button.addEventListener('click', () => void this.#runAction(item.action));
             bar.appendChild(button);
         }
+
         this.#root.appendChild(bar);
     }
 
@@ -302,18 +325,21 @@ class FileManagerApp {
         };
         return {
             navigate: (path, focusName) => post('navigate', { path, focusName }),
+            submitPath: (path) => post('submitPath', { path }),
             history: (path) => post('navigate', { path, fromHistory: true }),
             clearHistory: () => post('clearHistory'),
             addFavorite: () => post('addFavorite'),
             clearFavorites: () => post('clearFavorites'),
             neighbor: () => {
                 const other = this.#panels?.[place.side === 'left' ? 'right' : 'left'];
+
                 if (other?.path !== null && other?.path !== undefined) {
                     post('navigate', { path: other.path, focusName: null });
                 }
             },
             openFile: (name, asFile = false) => post('openFile', { name, asFile }),
             pasteToTerminal: (name, pathKind) => post('pasteToTerminal', { name, pathKind }),
+            openFolderInTerminal: () => post('terminalFolder'),
             countFolderSizes: (names) => post('countFolderSizes', { names }),
             cancelFolderSizes: () => post('cancelFolderSizes'),
             activate: () => this.#activate(place.side),
@@ -334,6 +360,7 @@ class FileManagerApp {
         if (this.#swapPending) {
             return;
         }
+
         this.#swapPending = true;
         this.#api.postMessage({ type: 'swapPanels' });
     }
@@ -347,10 +374,13 @@ class FileManagerApp {
         if (!this.#panels || this.#dialogs.isOpen) {
             return;
         }
+
         if (document.activeElement?.closest('input, select, textarea')) {
             return;
         }
+
         const panel = this.#panels[this.#active];
+
         if (action === 'refresh') {
             if (document.activeElement?.matches('.viewport')) {
                 this.#api.postMessage({ type: 'refresh', side: this.#active });
@@ -361,27 +391,35 @@ class FileManagerApp {
             await this.#showHelp();
         } else if (action === 'edit') {
             panel.openCursorFileInEditor();
+        } else if (action === 'terminalFolder') {
+            if (!this.#listMenu.isOpen) {
+                panel.openFolderInTerminal();
+            }
         } else if (action === 'terminalAbsolutePath') {
             panel.pasteCursorToTerminal('absolute');
         } else if (action === 'deletePermanently') {
             this.#operations.run('delete', this.#active, { shiftKey: true });
         } else if (FileManagerApp.#OPERATION_ACTIONS.has(action)) {
-            this.#operations.run(/** @type {OperationAction} */ (action), this.#active, { shiftKey: false });
+            this.#operations.run(/** @type {OperationAction} */(action), this.#active, { shiftKey: false });
         }
     }
 
     #onPanelsSwapped() {
         this.#swapPending = false;
+
         if (!this.#panels) {
             return;
         }
+
         const { left, right } = this.#panels;
         this.#slot('left').appendChild(right.element);
         this.#slot('right').appendChild(left.element);
         this.#panels = { left: right, right: left };
+
         for (const place of this.#places) {
             place.side = place.side === 'left' ? 'right' : 'left';
         }
+
         this.#activate(this.#active);
         this.#scheduleSave();
     }
@@ -393,37 +431,56 @@ class FileManagerApp {
         if (!this.#panels) {
             return;
         }
+
         const changed = this.#active !== side;
         this.#active = side;
         this.#panels.left.setActive(side === 'left');
         this.#panels.right.setActive(side === 'right');
+
         if (changed) {
             this.#scheduleSave();
         }
     }
 
     /**
-     * Preserves the native text input menu and routes file list targets to the custom action menu.
+     * Preserves the native text input menu and routes breadcrumb and file list targets.
      * @param {MouseEvent} event
      */
     #onContextMenu(event) {
         const target = /** @type {HTMLElement} */ (event.target);
+
         if (target.closest('input[type="text"]')) {
             this.#listMenu.close();
             return;
         }
+
         event.preventDefault();
         this.#listMenu.close();
-        if (!this.#panels || this.#dialogs.isOpen || !target.closest('.viewport')) {
+
+        if (!this.#panels || this.#dialogs.isOpen) {
             return;
         }
+
         const side = this.#panels.left.element.contains(target) ? 'left' : 'right';
         const panel = this.#panels[side];
+        const crumb = target.closest('.breadcrumbs .crumb');
+
+        if (crumb instanceof HTMLElement) {
+            this.#showBreadcrumbMenu(event, panel, crumb.dataset.path);
+            return;
+        }
+
+        if (!target.closest('.viewport')) {
+            return;
+        }
+
         const keyboard = event.button === -1 || (event.clientX === 0 && event.clientY === 0);
         const context = panel.contextTarget(target, keyboard);
+
         if (!context) {
             return;
         }
+
         this.#activate(side);
         const { kind, names, entries, path } = context;
         const self = kind !== 'entry';
@@ -442,23 +499,25 @@ class FileManagerApp {
             ({ label: I18n.t(key, { shift: 'Shift' }), run });
         const operation = (/** @type {OperationAction} */ action) => item(
             action === 'delete' ? 'button.delete' : `toolbar.${action}`, (shiftKey) => {
-            if (!self) {
-                void this.#operations.run(action, side, { shiftKey });
-                return;
-            }
-            const name = Format.lastSegment(path) || path;
-            const proxy = /** @type {PanelView} */ (/** @type {unknown} */ ({
-                canOperate: true, path, operationNames: [name], operationEntries: [],
-                cursorEntry: { name, isDir: true }, focus: () => panel.focus(),
-                focusEntry: () => panel.focus(), deselect: () => {},
-            }));
-            void this.#operations.runTarget(action, side, kind, proxy, { shiftKey });
-        });
+                if (!self) {
+                    void this.#operations.run(action, side, { shiftKey });
+                    return;
+                }
+
+                const name = Format.lastSegment(path) || path;
+                const proxy = /** @type {PanelView} */ (/** @type {unknown} */ ({
+                    canOperate: true, path, operationNames: [name], operationEntries: [],
+                    cursorEntry: { name, isDir: true }, focus: () => panel.focus(),
+                    focusEntry: () => panel.focus(), deselect: () => { },
+                }));
+                void this.#operations.runTarget(action, side, kind, proxy, { shiftKey });
+            });
         const clipboard = (/** @type {string} */ key, /** @type {string[]} */ values) => item(key, () => {
             this.#api.postMessage({ type: 'copyContextText', text: values.join('\n') });
         });
         const writable = !panel.inArchive;
         const opening = [];
+
         if (!self && writable && entries.some((entry) => !entry.isDir)) {
             opening.push(item('functionBar.open', () => {
                 for (const entry of entries.filter((entry) => !entry.isDir)) {
@@ -466,54 +525,101 @@ class FileManagerApp {
                 }
             }));
         }
+
         if (writable && !self && entries.length === 1 && !entries[0].isDir) {
             opening.push(item('toolbar.openAsArchive', () => this.#api.postMessage({
                 type: 'openAsArchive', side, name: entries[0].name,
             })));
         }
+
         if (writable && this.#canReveal) {
             opening.push(item('toolbar.reveal', () => this.#api.postMessage({
                 type: 'revealContext', side, contextTarget: self ? kind : undefined, names,
             })));
         }
+
         const copying = [clipboard('context.copyName', self ? [Format.lastSegment(path) || path] : names)];
+
         if (workspace && writable) {
             copying.push(clipboard('context.copyRelativePath', paths.map((value) =>
                 value.slice(workspace.path.replace(/[\\/]$/, '').length).replace(/^[\\/]/, '') || '.')));
         }
+
         copying.push(clipboard('context.copyFullPath', paths));
+
         if (writable) {
             copying.push(item('context.goToTerminal', () => this.#api.postMessage({
                 type: 'terminalContext', side, contextTarget: self ? kind : undefined, names,
             })));
         }
+
         const root = self && (path === '/' || /^[a-z]:[\\/]?$/i.test(path));
         const changing = writable && !root ? [operation('copy'), operation('move')] : [];
+
         if (writable && !root) {
             changing.push(operation('rename'));
         }
+
         if (writable && !root) {
             changing.push(operation('delete'));
         }
+
         const archives = [];
+
         if (writable && !self && entries.length > 0 && entries.every((entry) =>
             !entry.isDir && /\.(zip|tar\.gz|tgz|tar)$/i.test(entry.name))) {
             archives.push(operation('unpack'));
         }
+
         if (writable && !root) {
             archives.push(operation('pack'));
         } else if (panel.inArchive) {
             archives.push(item('toolbar.test', () => void this.#operations.testCurrentArchive(side)));
         }
+
         const details = writable ? [operation('properties')] : [];
+
         if (writable && (self || names.length === 1)) {
             details.unshift(operation('attributes'));
         }
+
         if (panel.inArchive) {
             changing.push(operation('copy'), operation('delete'));
         }
-        this.#listMenu.show(event, title, [opening, copying, changing, archives,
-            writable ? [operation('newFolder'), operation('newFile')] : [operation('newFolder')], details], () => panel.focus());
+
+        const creation = writable ? [operation('newFolder'), operation('newFile')] : [operation('newFolder')];
+        this.#listMenu.show(
+            event,
+            title,
+            [opening, copying, changing, archives, creation, details],
+            () => panel.focus()
+        );
+    }
+
+    /**
+     * @param {MouseEvent} event
+     * @param {PanelView} panel
+     * @param {string | undefined} crumbPath
+     */
+    #showBreadcrumbMenu(event, panel, crumbPath) {
+        const fullPath = panel.path;
+
+        if (!fullPath || !crumbPath || !Format.pathSegments(fullPath, this.#platformKind)
+            .some((segment) => segment.path === crumbPath)) {
+            return;
+        }
+
+        const copyPath = (/** @type {string} */ key, /** @type {string} */ text) => ({
+            label: I18n.t(key),
+            run: () => this.#api.postMessage({ type: 'copyContextText', text }),
+        });
+        const items = [copyPath('context.copyFullPath', fullPath)];
+
+        if (crumbPath !== fullPath) {
+            items.unshift(copyPath('context.copyBreadcrumbPath', crumbPath));
+        }
+
+        this.#listMenu.show(event, crumbPath, [items], () => panel.focus());
     }
 
     /**
@@ -523,23 +629,29 @@ class FileManagerApp {
         if (this.#listMenu.isOpen) {
             return;
         }
+
         if (!this.#panels || this.#dialogs.isOpen) {
             return;
         }
+
         const target = /** @type {HTMLElement} */ (event.target);
+
         if (target.closest('input, select, textarea')) {
             return;
         }
+
         if (event.code === 'KeyU' && Keys.command(event) && !event.shiftKey && !event.altKey && !Keys.unused(event)) {
             event.preventDefault();
             this.#requestSwap();
             return;
         }
+
         if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
             event.preventDefault();
             this.#activate(this.#active === 'left' ? 'right' : 'left');
             return;
         }
+
         if (this.#panels[this.#active].handleKey(event)) {
             event.preventDefault();
             event.stopPropagation();
@@ -555,8 +667,10 @@ class FileManagerApp {
             if (event.button !== 0) {
                 return;
             }
+
             event.preventDefault();
             const now = Date.now();
+
             if (now - lastPointerDownAt <= FileManagerApp.#DOUBLE_CLICK_MS) {
                 lastPointerDownAt = 0;
                 this.#ratio = FileManagerApp.#EQUAL_RATIO;
@@ -564,6 +678,7 @@ class FileManagerApp {
                 this.#scheduleSave();
                 return;
             }
+
             lastPointerDownAt = now;
             splitter.setPointerCapture(event.pointerId);
             splitter.classList.add('dragging');
@@ -572,6 +687,7 @@ class FileManagerApp {
             if (!splitter.hasPointerCapture(event.pointerId)) {
                 return;
             }
+
             const left = this.#slot('left').getBoundingClientRect();
             const right = this.#slot('right').getBoundingClientRect();
             const splitterWidth = splitter.getBoundingClientRect().width;
@@ -584,6 +700,7 @@ class FileManagerApp {
             if (splitter.hasPointerCapture(event.pointerId)) {
                 splitter.releasePointerCapture(event.pointerId);
             }
+
             splitter.classList.remove('dragging');
             this.#scheduleSave();
         };
@@ -595,6 +712,7 @@ class FileManagerApp {
         if (this.#dialogs.isOpen) {
             return;
         }
+
         await this.#dialogs.show({
             title: I18n.t('dialog.help'),
             body: HelpView.element(),
@@ -623,23 +741,30 @@ class FileManagerApp {
         if (!this.#panels || !Keys.command(event) || event.shiftKey || event.altKey || Keys.unused(event)) {
             return;
         }
+
         event.preventDefault();
         const delta = event.deltaY;
+
         if (delta === 0) {
             return;
         }
+
         const editorFontSize = getComputedStyle(document.documentElement).getPropertyValue('--vscode-editor-font-size');
         const baseSize = parseFloat(editorFontSize) || FileManagerApp.#FALLBACK_FONT_SIZE;
         const next = this.#settings.tableScale + (delta < 0 ? 1 : -1);
         const size = baseSize + FileManagerApp.#BASE_FONT_OFFSET + next;
+
         if (size < FileManagerApp.#MIN_FONT_SIZE || size > FileManagerApp.#MAX_FONT_SIZE) {
             return;
         }
+
         this.#settings = { ...this.#settings, tableScale: next };
         this.#applyFontSize();
+
         if (this.#scaleSaveTimer) {
             clearTimeout(this.#scaleSaveTimer);
         }
+
         this.#scaleSaveTimer = setTimeout(() => {
             this.#scaleSaveTimer = null;
             this.#updateSetting('tableScale', this.#settings.tableScale);
@@ -679,11 +804,14 @@ class FileManagerApp {
         if (this.#saveTimer) {
             clearTimeout(this.#saveTimer);
         }
+
         this.#saveTimer = setTimeout(() => {
             this.#saveTimer = null;
+
             if (!this.#panels) {
                 return;
             }
+
             /** @type {AppViewState} */
             const state = {
                 leftIdentity: this.#leftIdentity,

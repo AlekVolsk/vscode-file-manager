@@ -40,11 +40,18 @@ class OperationHost {
 
     /** @param {string} file */
     static async #confirmContainer(file) {
-        if (!SevenZipEngine.isExplicit(file) || OperationHost.#confirmedContainers.has(file)) return;
+        if (!SevenZipEngine.isExplicit(file) || OperationHost.#confirmedContainers.has(file)) {
+            return;
+        }
+
         const proceed = I18n.t('button.overwrite');
         const answer = await vscode.window.showWarningMessage(I18n.t('notice.containerModification'),
             { modal: true }, proceed);
-        if (answer !== proceed) throw new OperationAborted();
+
+        if (answer !== proceed) {
+            throw new OperationAborted();
+        }
+
         OperationHost.#confirmedContainers.add(file);
     }
 
@@ -79,58 +86,63 @@ class OperationHost {
      */
     handle(message) {
         switch (message?.type) {
-            case 'createEntry':
-                void this.#reply(message.requestId, () => this.#create(message));
-                return true;
-            case 'renameEntry':
-                void this.#reply(message.requestId, () => this.#rename(message));
-                return true;
-            case 'startCopy':
-                void this.#reply(message.requestId, () => this.#startCopy(message));
-                return true;
-            case 'startDelete':
-                void this.#reply(message.requestId, () => this.#startDelete(message));
-                return true;
-            case 'changeAttributes':
-                void this.#reply(message.requestId, () => this.#startAttributes(message));
-                return true;
-            case 'startUnpack':
-                void this.#reply(message.requestId, () => this.#startUnpack(message));
-                return true;
-            case 'startPack':
-                void this.#reply(message.requestId, () => this.#startPack(message));
-                return true;
-            case 'testCurrentArchive':
-            case 'startTest':
-                void this.#reply(message.requestId, () => this.#startTest(message));
-                return true;
-            case 'properties':
-                void this.#reply(message.requestId, () => this.#properties(message));
-                return true;
-            case 'cancelProperties': {
-                const count = this.#contentCounts.get(message.requestId);
-                if (count) {
-                    count.cancelled = true;
-                }
-                this.#contentCounts.delete(message.requestId);
-                return true;
+        case 'createEntry':
+            void this.#reply(message.requestId, () => this.#create(message));
+            return true;
+        case 'renameEntry':
+            void this.#reply(message.requestId, () => this.#rename(message));
+            return true;
+        case 'startCopy':
+            void this.#reply(message.requestId, () => this.#startCopy(message));
+            return true;
+        case 'startDelete':
+            void this.#reply(message.requestId, () => this.#startDelete(message));
+            return true;
+        case 'changeAttributes':
+            void this.#reply(message.requestId, () => this.#startAttributes(message));
+            return true;
+        case 'startUnpack':
+            void this.#reply(message.requestId, () => this.#startUnpack(message));
+            return true;
+        case 'startPack':
+            void this.#reply(message.requestId, () => this.#startPack(message));
+            return true;
+        case 'testCurrentArchive':
+        case 'startTest':
+            void this.#reply(message.requestId, () => this.#startTest(message));
+            return true;
+        case 'properties':
+            void this.#reply(message.requestId, () => this.#properties(message));
+            return true;
+        case 'cancelProperties': {
+            const count = this.#contentCounts.get(message.requestId);
+
+            if (count) {
+                count.cancelled = true;
             }
-            case 'operationAnswer':
-                this.#pendingQuestions.get(message.questionId)?.(message.answer);
-                this.#pendingQuestions.delete(message.questionId);
-                return true;
-            case 'cancelOperation':
-                this.#cancelRunning();
-                return true;
+
+            this.#contentCounts.delete(message.requestId);
+            return true;
         }
+        case 'operationAnswer':
+            this.#pendingQuestions.get(message.questionId)?.(message.answer);
+            this.#pendingQuestions.delete(message.questionId);
+            return true;
+        case 'cancelOperation':
+            this.#cancelRunning();
+            return true;
+        }
+
         return false;
     }
 
     dispose() {
         this.#cancelRunning();
+
         for (const count of this.#contentCounts.values()) {
             count.cancelled = true;
         }
+
         this.#contentCounts.clear();
     }
 
@@ -149,11 +161,13 @@ class OperationHost {
         const folders = properties
             .filter((entry) => entry.kind === 'folder')
             .map((entry) => path.join(dir, entry.name));
+
         if (folders.length > 0) {
             const cancellation = { cancelled: false };
             this.#contentCounts.set(message.requestId, cancellation);
             setTimeout(() => void this.#countContent(message.requestId, folders, cancellation), 0);
         }
+
         return { properties };
     }
 
@@ -164,6 +178,7 @@ class OperationHost {
      */
     async #countContent(requestId, folders, cancellation) {
         const total = { bytes: 0, files: 0, folders: 0, skippedFolders: 0 };
+
         for (const folder of folders) {
             const before = { ...total };
             const counted = await FolderSizeCounter.count(folder, cancellation, (progress) => {
@@ -177,14 +192,17 @@ class OperationHost {
                     done: false,
                 });
             });
+
             if (counted === null) {
                 return;
             }
+
             total.bytes += counted.bytes;
             total.files += counted.files;
             total.folders += counted.folders;
             total.skippedFolders += counted.skippedFolders;
         }
+
         this.#contentCounts.delete(requestId);
         this.#post({ type: 'propertiesCount', requestId, ...total, done: true });
     }
@@ -209,15 +227,18 @@ class OperationHost {
      */
     async #create(message) {
         const archive = this.#archiveOf(message.side);
+
         if (archive) {
             this.#requireIdle();
             const name = String(message.name ?? '');
             OperationHost.#requireValidName(name);
+
             if (message.kind !== 'folder' || (message.contextTarget && message.contextTarget !== 'current')) {
                 throw new Error(I18n.t('error.archiveUnsupported', {
                     operation: I18n.t('dialog.newFile'), format: ArchiveCatalog.formatOf(archive.file) ?? '?',
                 }));
             }
+
             ArchiveOperations.requireWritable(archive.file, I18n.t('dialog.newFolder'));
             await OperationHost.#confirmContainer(archive.file);
             const cancellation = { cancelled: false };
@@ -227,8 +248,8 @@ class OperationHost {
             });
             return { focusName: name };
         }
+
         const folder = this.#folderOf(message.side, message.contextTarget);
-        const dir = message.contextTarget ? path.dirname(folder) : folder;
         const name = String(message.name ?? '');
         OperationHost.#requireValidName(name);
         const target = path.join(folder, name);
@@ -257,18 +278,23 @@ class OperationHost {
         const oldName = message.contextTarget ? path.basename(folder)
             : OperationHost.#requireEntryName(message.oldName);
         const newName = String(message.newName ?? '');
+
         if (newName === oldName) {
             return { focusName: oldName };
         }
+
         OperationHost.#requireValidName(newName);
         const source = path.join(dir, oldName);
         const target = path.join(dir, newName);
+
         if (newName.toLowerCase() !== oldName.toLowerCase()) {
             const taken = await fs.promises.lstat(target).then(() => true, () => false);
+
             if (taken) {
                 throw new Error(I18n.t('error.exists', { name: newName }));
             }
         }
+
         try {
             await fs.promises.rename(source, target);
         } catch (error) {
@@ -290,6 +316,7 @@ class OperationHost {
         const source = this.#sessions()[message.side === 'left' ? 'left' : 'right'].path;
         const destination = path.resolve(source || '.', String(message.destination ?? '').trim());
         const targetArchive = await ArchiveOperations.locate(destination);
+
         if (archive || targetArchive) {
             if (message.move === true || message.contextTarget || !source) {
                 throw new Error(I18n.t('error.archiveUnsupported', {
@@ -297,10 +324,12 @@ class OperationHost {
                     format: ArchiveCatalog.formatOf(archive?.file ?? targetArchive?.file ?? '') ?? '?',
                 }));
             }
+
             if (targetArchive) {
                 ArchiveOperations.requireWritable(targetArchive.file, I18n.t('operation.copy'));
                 await OperationHost.#confirmContainer(targetArchive.file);
             }
+
             const names = OperationHost.#requireEntryNames(message.names);
             const cancellation = { cancelled: false };
             this.#runInBackground(I18n.t('operation.copy'), cancellation, () => ArchiveOperations.copy({
@@ -310,6 +339,7 @@ class OperationHost {
             }));
             return {};
         }
+
         const folder = this.#folderOf(message.side, message.contextTarget);
         const dir = message.contextTarget ? path.dirname(folder) : folder;
         const names = message.contextTarget ? [path.basename(folder) || '.']
@@ -340,10 +370,15 @@ class OperationHost {
     async #startDelete(message) {
         this.#requireIdle();
         const archive = this.#archiveOf(message.side);
+
         if (archive) {
             ArchiveOperations.requireWritable(archive.file, I18n.t('operation.delete'));
             await OperationHost.#confirmContainer(archive.file);
-            if (message.contextTarget) throw new Error(I18n.t('error.invalidEntry'));
+
+            if (message.contextTarget) {
+                throw new Error(I18n.t('error.invalidEntry'));
+            }
+
             const names = OperationHost.#requireEntryNames(message.names)
                 .map((name) => [archive.inner, name].filter(Boolean).join('/'));
             const cancellation = { cancelled: false };
@@ -354,14 +389,17 @@ class OperationHost {
             });
             return {};
         }
+
         const folder = this.#folderOf(message.side, message.contextTarget);
         const dir = message.contextTarget ? path.dirname(folder) : folder;
         const names = message.contextTarget ? [path.basename(folder) || '.']
             : OperationHost.#requireEntryNames(message.names);
         const toTrash = message.permanent !== true;
+
         if (toTrash && !DeleteOperation.trashAvailable) {
             throw new Error(I18n.t('error.noTrash'));
         }
+
         const cancellation = { cancelled: false };
         const operation = new DeleteOperation({
             paths: names.map((name) => path.join(dir, name)),
@@ -414,13 +452,16 @@ class OperationHost {
         const names = OperationHost.#requireArchiveNames(message.names);
         const destination = path.resolve(dir, String(message.destination ?? '').trim());
         const destinationStats = await fs.promises.stat(destination).catch(() => null);
+
         if (destinationStats && !destinationStats.isDirectory()) {
             throw new Error(I18n.t('error.notFolder', { path: destination }));
         }
+
         await fs.promises.mkdir(destination, { recursive: true });
         const cancellation = { cancelled: false };
         this.#runInBackground(I18n.t('operation.unpack'), cancellation, async () => {
             const total = OperationHost.#emptySummary();
+
             for (const name of names) {
                 const target = message.intoSubfolder === true
                     ? path.join(destination, OperationHost.#archiveBaseName(name))
@@ -435,10 +476,12 @@ class OperationHost {
                     cancellation,
                 }).run();
                 OperationHost.#addSummary(total, summary);
+
                 if (summary.cancelled) {
                     break;
                 }
             }
+
             return total;
         });
         return {};
@@ -456,24 +499,31 @@ class OperationHost {
         const names = message.contextTarget ? [path.basename(folder) || '.']
             : OperationHost.#requireEntryNames(message.names);
         const format = message.format;
+
         if (format !== 'zip' && format !== 'tgz' && format !== 'tar') {
             throw new Error(I18n.t('error.unknownFormat'));
         }
+
         const target = path.resolve(dir, String(message.target ?? '').trim());
         OperationHost.#requireValidName(path.basename(target));
         const parentStats = await fs.promises.stat(path.dirname(target)).catch(() => null);
+
         if (!parentStats?.isDirectory()) {
             throw new Error(I18n.t('error.folderMissing', { path: path.dirname(target) }));
         }
+
         if (await fs.promises.lstat(target).then(() => true, () => false)) {
             throw new Error(I18n.t('error.exists', { name: path.basename(target) }));
         }
+
         for (const name of names) {
             const inside = path.relative(path.join(dir, name), target);
+
             if (!inside.startsWith('..') && !path.isAbsolute(inside)) {
                 throw new Error(I18n.t('error.packInsideItself', { name }));
             }
         }
+
         const cancellation = { cancelled: false };
         const packer = new ArchivePacker({
             sourceDir: dir,
@@ -512,6 +562,7 @@ class OperationHost {
                         cancellation,
                     }).run();
                     summary.done += result.checked;
+
                     for (const problem of result.problems) {
                         problems.push({ name: `${name}: ${problem.name}`, problem: problem.problem });
                     }
@@ -520,6 +571,7 @@ class OperationHost {
                 if (!(error instanceof OperationAborted)) {
                     throw error;
                 }
+
                 summary.cancelled = true;
             }
             summary.failed = problems.length;
@@ -544,9 +596,11 @@ class OperationHost {
     static #requireArchiveNames(names) {
         const entryNames = OperationHost.#requireEntryNames(names);
         const notArchive = entryNames.find((name) => ArchiveCatalog.formatOf(name) === null);
+
         if (notArchive !== undefined) {
             throw new Error(I18n.t('error.notArchive', { name: notArchive }));
         }
+
         return entryNames;
     }
 
@@ -576,11 +630,13 @@ class OperationHost {
      */
     static #requireBitChange(change, allowedBits) {
         const { set, clear } = /** @type {{ set?: unknown, clear?: unknown }} */ (change ?? {});
+
         if (typeof set !== 'number' || typeof clear !== 'number'
             || !Number.isInteger(set) || !Number.isInteger(clear)
             || (set & ~allowedBits) !== 0 || (clear & ~allowedBits) !== 0 || (set & clear) !== 0) {
             throw new Error(I18n.t('error.invalidAttributes'));
         }
+
         return { set, clear };
     }
 
@@ -619,9 +675,11 @@ class OperationHost {
      */
     #reportProgress(progress) {
         const now = Date.now();
+
         if (now - this.#lastProgressAt < Config.PROGRESS_INTERVAL_MS) {
             return;
         }
+
         this.#lastProgressAt = now;
         this.#post({ type: 'operationProgress', progress });
     }
@@ -630,9 +688,11 @@ class OperationHost {
         if (this.#running) {
             this.#running.cancelled = true;
         }
+
         for (const resolve of this.#pendingQuestions.values()) {
             resolve({ action: 'cancel', forAll: false });
         }
+
         this.#pendingQuestions.clear();
     }
 
@@ -660,7 +720,10 @@ class OperationHost {
 
     /** @param {unknown} side */
     #archiveOf(side) {
-        if (side !== 'left' && side !== 'right') throw new Error(I18n.t('error.unknownPanel'));
+        if (side !== 'left' && side !== 'right') {
+            throw new Error(I18n.t('error.unknownPanel'));
+        }
+
         const session = this.#sessions()[side];
         return session.archivePath && session.path
             ? { file: session.archivePath,
@@ -676,17 +739,23 @@ class OperationHost {
         if (side !== 'left' && side !== 'right') {
             throw new Error(I18n.t('error.unknownPanel'));
         }
+
         const session = this.#sessions()[side];
+
         if (session.isInArchive) {
             throw new Error(I18n.t('error.archiveReadOnly'));
         }
+
         const dir = session.path;
+
         if (dir === null || dir === '') {
             throw new Error(I18n.t('error.driveList'));
         }
+
         if (target !== undefined && target !== 'current' && target !== 'parent') {
             throw new Error(I18n.t('error.invalidName'));
         }
+
         return target === 'parent' ? path.dirname(dir) : dir;
     }
 
@@ -695,6 +764,7 @@ class OperationHost {
      */
     static #requireValidName(name) {
         const problem = NameValidator.problemOf(name);
+
         if (problem) {
             throw new Error(problem);
         }
@@ -709,6 +779,7 @@ class OperationHost {
         if (typeof name !== 'string' || name === '' || name === '.' || name === '..' || /[\\/]/.test(name)) {
             throw new Error(I18n.t('error.invalidEntry'));
         }
+
         return name;
     }
 
@@ -720,6 +791,7 @@ class OperationHost {
         if (!Array.isArray(names) || names.length === 0) {
             throw new Error(I18n.t('error.nothingSelected'));
         }
+
         return names.map((name) => OperationHost.#requireEntryName(name));
     }
 
@@ -730,13 +802,13 @@ class OperationHost {
      */
     static #explain(error, name) {
         switch (Common.errorCode(error)) {
-            case 'EEXIST':
-                return new Error(I18n.t('error.exists', { name }));
-            case 'EACCES':
-            case 'EPERM':
-                return new Error(I18n.t('error.permission', { details: Common.errorMessage(error) }));
-            default:
-                return error instanceof Error ? error : new Error(String(error));
+        case 'EEXIST':
+            return new Error(I18n.t('error.exists', { name }));
+        case 'EACCES':
+        case 'EPERM':
+            return new Error(I18n.t('error.permission', { details: Common.errorMessage(error) }));
+        default:
+            return error instanceof Error ? error : new Error(String(error));
         }
     }
 }

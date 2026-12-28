@@ -1,4 +1,5 @@
 // @ts-check
+/* exported OperationsController */
 'use strict';
 
 /**
@@ -32,7 +33,6 @@ class OperationsController {
     static #ARCHIVE_NAME = /\.(zip|tar\.gz|tgz|tar)$/i;
     /** @type {Record<string, string>} */
     static #FORMAT_EXTENSIONS = { zip: '.zip', tgz: '.tar.gz', tar: '.tar' };
-    static #LISTED_NAMES_MAX = 10;
 
     #context;
     /** @type {{ side: 'left' | 'right', kind: 'current' | 'parent', panel: PanelView } | null} */
@@ -69,6 +69,7 @@ class OperationsController {
     /** @param {'left' | 'right'} side */
     async testCurrentArchive(side) {
         const result = await this.#request({ type: 'testCurrentArchive', side });
+
         if (!result.ok) {
             await this.#notice(I18n.t('dialog.test'), result.error ?? I18n.t('common.failed'));
         }
@@ -83,6 +84,7 @@ class OperationsController {
         if (!this.#panel(side).canOperate) {
             return;
         }
+
         if (this.#panel(side).inArchive
             && !['copy', 'delete', 'newFolder', 'test'].includes(action)) {
             await this.#notice(I18n.t('common.failed'), I18n.t('error.archiveUnsupported', {
@@ -90,38 +92,39 @@ class OperationsController {
             }));
             return;
         }
+
         switch (action) {
-            case 'newFolder':
-                await this.#create(side, 'folder');
-                break;
-            case 'newFile':
-                await this.#create(side, 'file');
-                break;
-            case 'rename':
-                await this.#rename(side);
-                break;
-            case 'copy':
-            case 'move':
-                await this.#transfer(side, action === 'move');
-                break;
-            case 'attributes':
-                await this.#attributes(side);
-                break;
-            case 'properties':
-                await this.#properties(side);
-                break;
-            case 'pack':
-                await this.#pack(side);
-                break;
-            case 'unpack':
-                await this.#unpack(side);
-                break;
-            case 'test':
-                await this.#test(side);
-                break;
-            case 'delete':
-                await this.#delete(side, modifiers.shiftKey);
-                break;
+        case 'newFolder':
+            await this.#create(side, 'folder');
+            break;
+        case 'newFile':
+            await this.#create(side, 'file');
+            break;
+        case 'rename':
+            await this.#rename(side);
+            break;
+        case 'copy':
+        case 'move':
+            await this.#transfer(side, action === 'move');
+            break;
+        case 'attributes':
+            await this.#attributes(side);
+            break;
+        case 'properties':
+            await this.#properties(side);
+            break;
+        case 'pack':
+            await this.#pack(side);
+            break;
+        case 'unpack':
+            await this.#unpack(side);
+            break;
+        case 'test':
+            await this.#test(side);
+            break;
+        case 'delete':
+            await this.#delete(side, modifiers.shiftKey);
+            break;
         }
     }
 
@@ -132,29 +135,31 @@ class OperationsController {
      */
     handleMessage(message) {
         switch (message?.type) {
-            case 'requestResult':
-                this.#pendingRequests.get(message.requestId)?.(message);
-                this.#pendingRequests.delete(message.requestId);
-                return true;
-            case 'propertiesCount':
-                if (this.#openProperties && this.#openProperties.requestId === message.requestId) {
-                    this.#openProperties.view.updateContent(message);
-                }
-                return true;
-            case 'operationStarted':
-                this.#progress.start(message.title);
-                return true;
-            case 'operationProgress':
-                this.#progress.update(message.progress);
-                return true;
-            case 'operationQuestion':
-                void this.#answer(message.questionId, message.question);
-                return true;
-            case 'operationFinished':
-                this.#progress.finish();
-                void this.#finished(message);
-                return true;
+        case 'requestResult':
+            this.#pendingRequests.get(message.requestId)?.(message);
+            this.#pendingRequests.delete(message.requestId);
+            return true;
+        case 'propertiesCount':
+            if (this.#openProperties && this.#openProperties.requestId === message.requestId) {
+                this.#openProperties.view.updateContent(message);
+            }
+
+            return true;
+        case 'operationStarted':
+            this.#progress.start(message.title);
+            return true;
+        case 'operationProgress':
+            this.#progress.update(message.progress);
+            return true;
+        case 'operationQuestion':
+            void this.#answer(message.questionId, message.question);
+            return true;
+        case 'operationFinished':
+            this.#progress.finish();
+            void this.#finished(message);
+            return true;
         }
+
         return false;
     }
 
@@ -164,9 +169,11 @@ class OperationsController {
      */
     async #create(side, kind) {
         const panel = this.#panel(side);
+
         if (!panel.canOperate) {
             return;
         }
+
         await this.#dialogs.show({
             title: I18n.t(kind === 'folder' ? 'dialog.newFolder' : 'dialog.newFile'),
             input: { value: '' },
@@ -177,9 +184,11 @@ class OperationsController {
             cancelAction: 'cancel',
             submit: async ({ value }) => {
                 const result = await this.#request({ type: 'createEntry', side, kind, name: value });
+
                 if (!result.ok) {
                     return result.error ?? I18n.t('common.failed');
                 }
+
                 panel.focusEntry(result.focusName ?? value);
                 return null;
             },
@@ -195,9 +204,11 @@ class OperationsController {
     async #rename(side) {
         const panel = this.#panel(side);
         const entry = panel.cursorEntry;
+
         if (!entry) {
             return;
         }
+
         const { base, extension } = Format.splitName(entry.name, entry.isDir);
         const hasExtension = extension !== '';
         const hide = hasExtension && this.#context.settings().hideExtensionOnRename;
@@ -213,15 +224,19 @@ class OperationsController {
                 checked: hide,
                 onToggle: (checked, input) => {
                     this.#context.updateSetting('hideExtensionOnRename', checked);
+
                     if (!input) {
                         return;
                     }
+
                     const suffix = `.${extension}`;
+
                     if (checked && input.value.endsWith(suffix)) {
                         input.value = input.value.slice(0, -suffix.length);
                     } else if (!checked) {
                         input.value = `${input.value}${suffix}`;
                     }
+
                     input.focus();
                 },
             } : undefined,
@@ -233,9 +248,11 @@ class OperationsController {
             submit: async ({ value, checked }) => {
                 const newName = fullName(value, checked);
                 const result = await this.#request({ type: 'renameEntry', side, oldName: entry.name, newName });
+
                 if (!result.ok) {
                     return result.error ?? I18n.t('common.failed');
                 }
+
                 panel.focusEntry(result.focusName ?? newName);
                 return null;
             },
@@ -263,9 +280,11 @@ class OperationsController {
     async #transfer(side, move, draggedNames, dropTarget) {
         const panel = this.#panel(side);
         const names = draggedNames ?? panel.operationNames;
+
         if (names.length === 0) {
             return;
         }
+
         const targetDir = dropTarget?.path ?? this.#context.panel(side === 'left' ? 'right' : 'left').path ?? '';
         const separator = this.#context.platformKind() === 'win' ? '\\' : '/';
         const targetPanel = this.#context.panel(side === 'left' ? 'right' : 'left');
@@ -287,9 +306,11 @@ class OperationsController {
             cancelAction: 'cancel',
             submit: async ({ value }) => {
                 const result = await this.#request({ type: 'startCopy', side, names, destination: value, move });
+
                 if (!result.ok) {
                     return result.error ?? I18n.t('common.failed');
                 }
+
                 this.#running = { side, names };
                 return null;
             },
@@ -304,21 +325,26 @@ class OperationsController {
     async #attributes(side) {
         const panel = this.#panel(side);
         let entries = panel.operationEntries;
+
         if (this.#target?.side === side) {
             const result = await this.#request({ type: 'properties', side, names: panel.operationNames });
             this.#context.post({ type: 'cancelProperties', requestId: this.#nextRequestId - 1 });
+
             if (!result.ok) {
                 await this.#notice(I18n.t('dialog.attributes'), result.error ?? I18n.t('common.failed'));
                 return;
             }
+
             entries = (result.properties ?? []).map((entry) => ({
                 name: entry.name, isDir: entry.kind === 'folder', mode: entry.mode,
                 winAttributes: entry.winAttributes,
             }));
         }
+
         if (entries.length === 0) {
             return;
         }
+
         const form = new AttributesForm(entries);
         await this.#dialogs.show({
             title: I18n.t('dialog.attributes'),
@@ -331,9 +357,11 @@ class OperationsController {
             cancelAction: 'cancel',
             submit: async () => {
                 const change = form.change;
+
                 if (change.set === 0 && change.clear === 0) {
                     return null;
                 }
+
                 const result = await this.#request({
                     type: 'changeAttributes',
                     side,
@@ -354,16 +382,20 @@ class OperationsController {
     async #properties(side) {
         const panel = this.#panel(side);
         const names = panel.operationNames;
+
         if (names.length === 0) {
             return;
         }
+
         const requestId = this.#nextRequestId++;
         const result = await this.#request({ type: 'properties', side, names }, requestId);
+
         if (!result.ok || !result.properties) {
             await this.#notice(I18n.t('dialog.properties'), result.error ?? I18n.t('common.failed'));
             panel.focus();
             return;
         }
+
         const view = new PropertiesView(result.properties);
         this.#openProperties = { requestId, view };
         await this.#dialogs.show({
@@ -384,9 +416,11 @@ class OperationsController {
     async #pack(side) {
         const panel = this.#panel(side);
         const names = panel.operationNames;
+
         if (names.length === 0) {
             return;
         }
+
         const otherPanel = this.#context.panel(side === 'left' ? 'right' : 'left');
         const targetDir = otherPanel.canOperate ? otherPanel.path ?? '' : panel.path ?? '';
         const baseName = names.length === 1
@@ -399,6 +433,7 @@ class OperationsController {
         );
         const formats = document.createElement('div');
         formats.className = 'archive-formats';
+
         for (const [format, label] of [['zip', 'zip'], ['tgz', 'tar.gz'], ['tar', 'tar']]) {
             const option = document.createElement('label');
             option.className = 'dialog-checkbox';
@@ -409,6 +444,7 @@ class OperationsController {
             radio.addEventListener('change', () => {
                 this.#context.updateSetting('packFormat', format);
                 const field = formats.closest('.dialog')?.querySelector('input.dialog-input');
+
                 if (field instanceof HTMLInputElement) {
                     field.value = field.value.replace(OperationsController.#ARCHIVE_NAME, '')
                         + OperationsController.#FORMAT_EXTENSIONS[format];
@@ -417,6 +453,7 @@ class OperationsController {
             option.append(radio, document.createTextNode(label));
             formats.appendChild(option);
         }
+
         await this.#dialogs.show({
             title: I18n.t('dialog.packInto'),
             message: OperationsController.#what(names),
@@ -435,12 +472,15 @@ class OperationsController {
                     target: value,
                     format: this.#context.settings().packFormat,
                 });
+
                 if (!result.ok) {
                     return result.error ?? I18n.t('common.failed');
                 }
+
                 if (otherPanel.canOperate && result.focusName) {
                     otherPanel.focusEntry(result.focusName);
                 }
+
                 return null;
             },
         });
@@ -454,11 +494,13 @@ class OperationsController {
     async #unpack(side) {
         const panel = this.#panel(side);
         const names = panel.operationNames.filter((name) => OperationsController.#ARCHIVE_NAME.test(name));
+
         if (names.length === 0) {
             await this.#notice(I18n.t('dialog.unpack'), I18n.t('unpack.chooseArchives'));
             panel.focus();
             return;
         }
+
         const otherPanel = this.#context.panel(side === 'left' ? 'right' : 'left');
         const destination = otherPanel.canOperate ? otherPanel.path ?? '' : panel.path ?? '';
         await this.#dialogs.show({
@@ -497,15 +539,19 @@ class OperationsController {
     async #test(side) {
         const panel = this.#panel(side);
         const names = panel.operationNames.filter((name) => OperationsController.#ARCHIVE_NAME.test(name));
+
         if (names.length === 0) {
             await this.#notice(I18n.t('dialog.test'), I18n.t('test.chooseArchives'));
             panel.focus();
             return;
         }
+
         const result = await this.#request({ type: 'startTest', side, names });
+
         if (!result.ok) {
             await this.#notice(I18n.t('dialog.test'), result.error ?? I18n.t('common.failed'));
         }
+
         panel.focus();
     }
 
@@ -517,9 +563,11 @@ class OperationsController {
     async #delete(side, shiftKey) {
         const panel = this.#panel(side);
         const names = panel.operationNames;
+
         if (names.length === 0) {
             return;
         }
+
         const permanent = panel.inArchive || shiftKey || !this.#trashAvailable;
         const entry = panel.operationEntries[0];
         const question = names.length === 1
@@ -542,16 +590,20 @@ class OperationsController {
             ],
             cancelAction: 'cancel',
         });
+
         if (confirmation.action !== 'delete') {
             panel.focus();
             return;
         }
+
         const result = await this.#request({ type: 'startDelete', side, names, permanent });
+
         if (!result.ok) {
             await this.#notice(I18n.t('dialog.delete'), result.error ?? I18n.t('common.failed'));
         } else {
             this.#running = { side, names };
         }
+
         panel.focus();
     }
 
@@ -569,6 +621,7 @@ class OperationsController {
                 { action: 'rename', label: I18n.t('button.keepBoth'), primary: !question.canOverwrite, row: 0 },
                 { action: 'skip', label: I18n.t('button.skip'), row: 0 },
             ];
+
             if (question.hasMore !== false) {
                 buttons.push(
                     {
@@ -579,6 +632,7 @@ class OperationsController {
                     { action: 'skipAll', label: I18n.t('button.skipAll'), row: 1 },
                 );
             }
+
             buttons.push({ action: 'cancel', label: I18n.t('button.cancel'), row: 2 });
             const result = await this.#dialogs.show({
                 title: I18n.t('dialog.nameTaken'),
@@ -602,6 +656,7 @@ class OperationsController {
             });
             return;
         }
+
         const result = await this.#dialogs.show({
             title: I18n.t('dialog.error'),
             message: `${question.name}: ${question.message}`,
@@ -623,31 +678,41 @@ class OperationsController {
     async #finished(message) {
         const running = this.#running;
         this.#running = null;
+
         if (message.error) {
             await this.#notice(message.title, message.error);
             return;
         }
+
         const summary = message.summary;
+
         if (summary.tested !== undefined) {
             await this.#reportTest(summary);
             return;
         }
+
         if (running && !summary.cancelled && summary.failed === 0 && summary.skipped === 0) {
             this.#context.panel(running.side).deselect(running.names);
         }
+
         const problems = [];
+
         if (summary.cancelled) {
             problems.push(I18n.t('summary.cancelled'));
         }
+
         if (summary.skipped > 0) {
             problems.push(I18n.t('summary.skipped', { count: summary.skipped }));
         }
+
         if (summary.failed > 0) {
             problems.push(I18n.t('summary.failed', { count: summary.failed }));
         }
+
         if (summary.metadataWarnings > 0) {
             problems.push(I18n.t('summary.metadata', { count: summary.metadataWarnings }));
         }
+
         if (problems.length > 0) {
             await this.#notice(message.title, I18n.t('summary.done', { count: summary.done }), problems);
         }
@@ -659,6 +724,7 @@ class OperationsController {
     async #reportTest(summary) {
         const title = I18n.t('dialog.test');
         const counts = { archives: summary.tested, count: summary.done, damaged: summary.problems.length };
+
         if (summary.cancelled) {
             await this.#notice(title, I18n.t('test.cancelled', counts));
         } else if (summary.problems.length === 0) {
@@ -708,6 +774,7 @@ class OperationsController {
         if (this.#target) {
             return;
         }
+
         this.#target = { side, kind, panel };
         try {
             await this.run(action, side, modifiers);
@@ -726,19 +793,6 @@ class OperationsController {
             this.#pendingRequests.set(requestId, resolve);
             this.#context.post({ ...message, requestId, contextTarget: this.#target?.kind });
         });
-    }
-
-    /**
-     * @param {string[]} names
-     * @returns {string[]}
-     */
-    static #listedNames(names) {
-        if (names.length <= 1) {
-            return [];
-        }
-        const listed = names.slice(0, OperationsController.#LISTED_NAMES_MAX);
-        const more = names.length - listed.length;
-        return more > 0 ? [...listed, I18n.t('common.more', { count: more })] : listed;
     }
 
     /**

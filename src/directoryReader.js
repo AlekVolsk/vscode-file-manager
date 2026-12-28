@@ -50,6 +50,7 @@ class DirectoryReader {
         if (dirPath === '' && this.#windowsShell) {
             return this.#readDrives(this.#windowsShell);
         }
+
         const [dirents, winAttributes] = await Promise.all([
             fs.promises.readdir(dirPath, { withFileTypes: true }),
             this.#windowsShell ? this.#windowsShell.readAttributes(dirPath).catch(() => null) : null,
@@ -79,6 +80,7 @@ class DirectoryReader {
         const isLink = linkStats.isSymbolicLink();
         let stats = linkStats;
         let isBrokenLink = false;
+
         if (isLink) {
             try {
                 stats = await fs.promises.stat(fullPath);
@@ -86,6 +88,7 @@ class DirectoryReader {
                 isBrokenLink = true;
             }
         }
+
         const winAttributes = winAttributesByName?.get(name) ?? null;
         const isDir = stats.isDirectory();
         return {

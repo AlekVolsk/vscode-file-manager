@@ -29,6 +29,7 @@ class I18n {
         const english = I18n.#read(extensionPath, 'en') ?? {};
         const settings = vscode.workspace.getConfiguration('fileManager');
         const file = settings.get('customTranslationsFile');
+
         if (typeof file === 'string' && file !== '') {
             I18n.#language = 'custom';
             I18n.#strings = { ...english };
@@ -36,10 +37,13 @@ class I18n {
                 if (!path.isAbsolute(file)) {
                     throw new Error('An absolute path is required.');
                 }
-                const source = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+
+                const source = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+
                 if (!source || typeof source !== 'object' || Array.isArray(source)) {
                     throw new Error('The JSON root must be an object.');
                 }
+
                 I18n.#strings = { ...english, ...I18n.#customStrings(source) };
             } catch (error) {
                 const detail = error instanceof Error ? error.message : String(error);
@@ -47,6 +51,7 @@ class I18n {
             }
             return;
         }
+
         const chosen = settings.get('language');
         const language = I18n.#resolve(typeof chosen === 'string' && chosen !== 'auto' ? chosen : vscode.env.language);
         I18n.#language = language;
@@ -87,16 +92,21 @@ class I18n {
      */
     static #resolve(requested) {
         const language = requested.toLowerCase();
+
         if (I18n.#LANGUAGES.has(language)) {
             return language;
         }
+
         const base = language.split('-')[0];
+
         if (base === 'pt') {
             return 'pt-br';
         }
+
         if (base === 'zh') {
             return I18n.#TRADITIONAL_CHINESE.has(language) ? 'zh-tw' : 'zh-cn';
         }
+
         return I18n.#LANGUAGES.has(base) ? base : 'en';
     }
 
@@ -122,6 +132,7 @@ class I18n {
     static #customStrings(source) {
         /** @type {Record<string, string>} */
         const strings = {};
+
         if (source && typeof source === 'object' && !Array.isArray(source)) {
             for (const [key, value] of Object.entries(source)) {
                 if (typeof value === 'string') {
@@ -129,6 +140,7 @@ class I18n {
                 }
             }
         }
+
         return strings;
     }
 }

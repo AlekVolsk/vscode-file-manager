@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "Terminalde klasöre git",
     "command.action": "File Manager tuş eylemi",
     "command.category": "File Manager",
+    "command.goToTerminal": "Terminalde klasöre git",
     "command.open": "File Manager’ı aç",
     "command.openLeft": "Dosya yöneticisinin sol panelinde göster",
     "command.openRight": "Dosya yöneticisinin sağ panelinde göster",

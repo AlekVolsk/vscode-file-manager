@@ -39,10 +39,12 @@ class DirectoryWatcher {
         this.stop();
         this.#polling = mode === 'polling';
         this.#pollInterval = pollInterval;
+
         if (this.#polling) {
             this.#schedule(this.#pollInterval);
             return;
         }
+
         try {
             this.#watcher = fs.watch(dirPath, { persistent: false }, () => this.#onEvent());
             this.#watcher.on('error', () => this.#onEvent());
@@ -67,10 +69,12 @@ class DirectoryWatcher {
         this.#generation++;
         this.#watcher?.close();
         this.#watcher = null;
+
         if (this.#timer) {
             clearTimeout(this.#timer);
             this.#timer = null;
         }
+
         this.#requestedWhileRunning = false;
     }
 
@@ -78,6 +82,7 @@ class DirectoryWatcher {
         if (this.#timer) {
             return;
         }
+
         const sinceLastRun = Date.now() - this.#lastRunAt;
         this.#schedule(Math.max(DirectoryWatcher.#EVENT_GATHER_MS, Config.WATCH_THROTTLE_MS - sinceLastRun));
     }
@@ -89,6 +94,7 @@ class DirectoryWatcher {
         const generation = this.#generation;
         this.#timer = setTimeout(() => {
             this.#timer = null;
+
             if (generation === this.#generation) {
                 void this.#run(generation);
             }
@@ -103,6 +109,7 @@ class DirectoryWatcher {
             this.#requestedWhileRunning = true;
             return;
         }
+
         this.#running = true;
         this.#lastRunAt = Date.now();
         try {
@@ -110,9 +117,11 @@ class DirectoryWatcher {
         } finally {
             this.#running = false;
         }
+
         if (generation !== this.#generation) {
             return;
         }
+
         if (this.#requestedWhileRunning) {
             this.#requestedWhileRunning = false;
             this.#onEvent();

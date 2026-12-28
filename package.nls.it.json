@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "Vai alla cartella nel terminale",
     "command.action": "Azione da tastiera di File Manager",
     "command.category": "File Manager",
+    "command.goToTerminal": "Vai alla cartella nel terminale",
     "command.open": "Apri File Manager",
     "command.openLeft": "Mostra nel pannello sinistro del gestore file",
     "command.openRight": "Mostra nel pannello destro del gestore file",

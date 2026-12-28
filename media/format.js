@@ -1,4 +1,5 @@
 // @ts-check
+/* exported Format */
 'use strict';
 
 class Format {
@@ -35,12 +36,15 @@ class Format {
         if (mode === 'bytes' || bytes < Format.#UNIT_STEP) {
             return `${Format.groupDigits(bytes)}${mode === 'bytes' ? '' : ' B'}`;
         }
+
         let value = bytes / Format.#UNIT_STEP;
         let unit = 0;
+
         while (value >= Format.#UNIT_STEP && unit < Format.#UNITS.length - 1) {
             value /= Format.#UNIT_STEP;
             unit++;
         }
+
         return `${value.toFixed(2)} ${Format.#UNITS[unit]}`;
     }
 
@@ -60,6 +64,7 @@ class Format {
         if (timestamp === null) {
             return '';
         }
+
         const date = new Date(timestamp);
         const pad = (/** @type {number} */ value) => String(value).padStart(2, '0');
         return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -109,9 +114,11 @@ class Format {
      */
     static splitName(name, isDir) {
         const dot = name.lastIndexOf('.');
+
         if (isDir || dot <= 0 || dot === name.length - 1) {
             return { base: name, extension: '' };
         }
+
         return { base: name.slice(0, dot), extension: name.slice(dot + 1) };
     }
 
@@ -127,15 +134,19 @@ class Format {
             if (fullPath === '') {
                 return [{ label: I18n.t('panel.drives'), path: '', separatorBefore: '' }];
             }
+
             const unc = /^(\\\\[^\\]+\\[^\\]+)\\?/.exec(fullPath);
             const drive = /^([a-zA-Z]:)\\?/.exec(fullPath);
             const rootMatch = unc ?? drive;
+
             if (!rootMatch) {
                 return [{ label: fullPath, path: fullPath, separatorBefore: '' }];
             }
+
             const root = { label: rootMatch[1], path: `${rootMatch[1]}\\`, separatorBefore: '' };
             return Format.#appendSegments([root], fullPath.slice(rootMatch[0].length).split('\\'), '\\', '\\');
         }
+
         const root = { label: '/', path: '/', separatorBefore: '' };
         return Format.#appendSegments([root], fullPath.split('/'), '/', '');
     }
@@ -149,11 +160,13 @@ class Format {
      */
     static #appendSegments(segments, parts, separator, separatorAfterRoot) {
         let current = segments[0].path;
+
         for (const part of parts.filter((candidate) => candidate !== '')) {
             current = current.endsWith(separator) ? `${current}${part}` : `${current}${separator}${part}`;
             const separatorBefore = segments.length === 1 ? separatorAfterRoot : separator;
             segments.push({ label: part, path: current, separatorBefore });
         }
+
         return segments;
     }
 

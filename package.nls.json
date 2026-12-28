@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "Go to Folder in Terminal",
     "command.action": "File Manager key action",
     "command.category": "File Manager",
+    "command.goToTerminal": "Go to Folder in Terminal",
     "command.open": "Open File Manager",
     "command.openLeft": "Show in Left File Manager Pane",
     "command.openRight": "Show in Right File Manager Pane",

@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "터미널에서 폴더로 이동",
     "command.action": "File Manager 키 동작",
     "command.category": "File Manager",
+    "command.goToTerminal": "터미널에서 폴더로 이동",
     "command.open": "File Manager 열기",
     "command.openLeft": "파일 관리자의 왼쪽 패널에서 표시",
     "command.openRight": "파일 관리자의 오른쪽 패널에서 표시",

@@ -1,4 +1,5 @@
 // @ts-check
+/* exported DialogView */
 'use strict';
 
 /**
@@ -119,14 +120,17 @@ class DialogView {
                 message.textContent = options.message;
                 dialog.appendChild(message);
             }
+
             if (options.lines && options.lines.length > 0) {
                 const list = document.createElement('div');
                 list.className = 'dialog-lines';
+
                 for (const line of options.lines) {
                     const item = document.createElement('div');
                     item.textContent = line;
                     list.appendChild(item);
                 }
+
                 dialog.appendChild(list);
             }
 
@@ -136,6 +140,7 @@ class DialogView {
 
             /** @type {HTMLInputElement | null} */
             let input = null;
+
             if (options.input) {
                 input = document.createElement('input');
                 input.type = 'text';
@@ -147,6 +152,7 @@ class DialogView {
 
             /** @type {HTMLInputElement | null} */
             let checkbox = null;
+
             if (options.checkbox) {
                 const label = document.createElement('label');
                 label.className = 'dialog-checkbox';
@@ -177,19 +183,23 @@ class DialogView {
                 for (const timer of timers) {
                     clearInterval(timer);
                 }
+
                 backdrop.remove();
                 this.#open = false;
                 resolve({ action, value: input?.value ?? '', checked: checkbox?.checked ?? false });
             };
             const press = async (/** @type {DialogButton} */ button) => {
                 const element = buttons.get(button.action);
+
                 if (busy || !element || element.disabled) {
                     return;
                 }
+
                 if (!button.primary || !options.submit) {
                     finish(button.action);
                     return;
                 }
+
                 busy = true;
                 dialog.classList.add('busy');
                 const problem = await options.submit({
@@ -199,16 +209,19 @@ class DialogView {
                 });
                 busy = false;
                 dialog.classList.remove('busy');
+
                 if (problem === null) {
                     finish(button.action);
                     return;
                 }
+
                 error.textContent = problem;
                 input?.focus();
             };
 
             let currentRow = buttonRow;
             let rowNumber = 0;
+
             for (const button of options.buttons) {
                 if ((button.row ?? 0) !== rowNumber) {
                     rowNumber = button.row ?? 0;
@@ -216,42 +229,51 @@ class DialogView {
                     currentRow.className = 'dialog-buttons';
                     dialog.appendChild(currentRow);
                 }
+
                 const element = document.createElement('button');
                 element.type = 'button';
                 element.className = button.primary ? 'dialog-button primary' : 'dialog-button';
+
                 if (button.action === 'cancel' || button.action === 'abort') {
                     element.classList.add('danger');
                 } else if (options.equalButtonWidths) {
                     currentRow.classList.add('equal-widths');
                 }
+
                 element.textContent = button.label;
                 element.disabled = button.disabled === true;
                 element.addEventListener('click', () => void press(button));
+
                 if (button.countdownSeconds) {
                     let remaining = button.countdownSeconds;
                     element.disabled = true;
                     element.textContent = `${button.label} (${remaining})`;
                     const timer = setInterval(() => {
                         remaining--;
+
                         if (remaining > 0) {
                             element.textContent = `${button.label} (${remaining})`;
                             return;
                         }
+
                         clearInterval(timer);
                         element.disabled = false;
                         element.textContent = button.label;
+
                         if (button.primary) {
                             element.focus();
                         }
                     }, 1000);
                     timers.push(timer);
                 }
+
                 buttons.set(button.action, element);
                 currentRow.appendChild(element);
             }
 
             dialog.addEventListener('keydown', (event) => {
                 event.stopPropagation();
+
                 if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
                     const controls = Array.from(dialog.querySelectorAll('button, input, select, textarea, [tabindex]'))
                         .filter((element) => element instanceof HTMLElement && element.tabIndex >= 0
@@ -262,14 +284,18 @@ class DialogView {
                         : (index + direction + controls.length) % controls.length;
                     event.preventDefault();
                     const target = controls[next];
+
                     if (target instanceof HTMLElement) {
                         target.focus();
                     }
+
                     return;
                 }
+
                 if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
                     && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
                     const current = Array.from(buttons.values()).find((button) => button === document.activeElement);
+
                     if (current) {
                         const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
                         const candidates = Array.from(buttons.values()).filter((button) => !button.disabled
@@ -284,14 +310,17 @@ class DialogView {
                         return;
                     }
                 }
+
                 if (event.key === 'Escape') {
                     event.preventDefault();
+
                     if (!busy) {
                         finish(options.cancelAction);
                     }
                 } else if (event.key === 'Enter' && DialogView.#submitsOnEnter(event.target, dialog)) {
                     event.preventDefault();
                     const primary = options.buttons.find((button) => button.primary);
+
                     if (primary) {
                         void press(primary);
                     }
@@ -300,6 +329,7 @@ class DialogView {
 
             dialog.tabIndex = -1;
             this.#root.appendChild(backdrop);
+
             if (input) {
                 input.focus();
                 input.setSelectionRange(0, options.input?.selectionEnd ?? input.value.length);

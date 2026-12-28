@@ -16,9 +16,11 @@ class MountTable {
         if (Platform.kind === 'win') {
             return dirPath.startsWith('\\\\');
         }
+
         if (Platform.kind !== 'linux') {
             return false;
         }
+
         const fileSystem = MountTable.#fileSystemOf(dirPath);
         return Config.POLLED_FILE_SYSTEMS.has(fileSystem) || fileSystem.startsWith('fuse.');
     }
@@ -36,20 +38,25 @@ class MountTable {
         }
         let bestMountPoint = '';
         let bestFileSystem = '';
+
         for (const line of mounts.split('\n')) {
             const fields = line.split(' ');
+
             if (fields.length < 3) {
                 continue;
             }
+
             const mountPoint = MountTable.#unescapeMountField(fields[1]);
             const covers = mountPoint === '/'
                 || dirPath === mountPoint
                 || dirPath.startsWith(mountPoint.endsWith('/') ? mountPoint : `${mountPoint}/`);
+
             if (covers && mountPoint.length >= bestMountPoint.length) {
                 bestMountPoint = mountPoint;
                 bestFileSystem = fields[2];
             }
         }
+
         return bestFileSystem;
     }
 

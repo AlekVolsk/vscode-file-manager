@@ -89,10 +89,12 @@ class WindowsShell {
         const lines = await this.#request(`L ${Buffer.from(dirPath, 'utf8').toString('base64')}`);
         /** @type {Map<string, number>} */
         const attributes = new Map();
+
         for (const line of lines) {
             const tab = line.lastIndexOf('\t');
             attributes.set(line.slice(0, tab), Number(line.slice(tab + 1)));
         }
+
         return attributes;
     }
 
@@ -151,6 +153,7 @@ class WindowsShell {
         if (this.#process) {
             return this.#process;
         }
+
         const encoded = Buffer.from(WindowsShell.#SCRIPT, 'utf16le').toString('base64');
         const shell = spawn(
             this.#executable,
@@ -171,16 +174,20 @@ class WindowsShell {
     #consume(chunk) {
         this.#buffer += chunk;
         let newline;
+
         while ((newline = this.#buffer.indexOf('\n')) !== -1) {
             const line = this.#buffer.slice(0, newline).replace(/\r$/, '');
             this.#buffer = this.#buffer.slice(newline + 1);
+
             if (line !== '\0') {
                 this.#lines.push(line);
                 continue;
             }
+
             const lines = this.#lines;
             this.#lines = [];
             const request = this.#pending.shift();
+
             if (lines.length === 1 && lines[0].startsWith('!\t')) {
                 request?.reject(new Error(lines[0].slice(2)));
             } else {
@@ -205,6 +212,7 @@ class WindowsShell {
     #failPending(error) {
         const pending = this.#pending;
         this.#pending = [];
+
         for (const request of pending) {
             request.reject(error);
         }

@@ -23,13 +23,17 @@ class ZipNames {
     static decode(entry) {
         const hasUnicodeName = (entry.generalPurposeBitFlag & ZipNames.#UTF8_FLAG) !== 0
             || entry.extraFields.some((field) => field.id === ZipNames.#UNICODE_PATH_FIELD);
+
         if (hasUnicodeName || !ZipNames.#looksCyrillic(entry.fileNameRaw)) {
             return entry.fileName;
         }
+
         let name = '';
+
         for (const byte of entry.fileNameRaw) {
             name += byte < 0x80 ? String.fromCharCode(byte) : ZipNames.#CP866_HIGH[byte - 0x80];
         }
+
         return name.replace(/\\/g, '/');
     }
 
@@ -42,15 +46,19 @@ class ZipNames {
     static #looksCyrillic(raw) {
         let high = 0;
         let cyrillic = 0;
+
         for (const byte of raw) {
             if (byte < 0x80) {
                 continue;
             }
+
             high++;
+
             if (byte <= 0xAF || (byte >= 0xE0 && byte <= 0xF1)) {
                 cyrillic++;
             }
         }
+
         return high > 0 && cyrillic === high;
     }
 }

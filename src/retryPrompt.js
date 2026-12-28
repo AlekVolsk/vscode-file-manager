@@ -36,19 +36,25 @@ class RetryPrompt {
                 if (error instanceof OperationAborted) {
                     throw error;
                 }
+
                 if (this.#skipAll) {
                     return false;
                 }
+
                 const answer = await this.#ask({ kind: 'error', name, message: Common.errorMessage(error) });
+
                 if (answer.action === 'abort' || answer.action === 'cancel') {
                     throw new OperationAborted();
                 }
+
                 if (answer.action === 'retry') {
                     continue;
                 }
+
                 if (answer.action === 'skipAll') {
                     this.#skipAll = true;
                 }
+
                 return false;
             }
         }

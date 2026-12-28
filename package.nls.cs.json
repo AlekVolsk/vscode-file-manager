@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "Přejít do složky v terminálu",
     "command.action": "Akce klávesy File Manager",
     "command.category": "File Manager",
+    "command.goToTerminal": "Přejít do složky v terminálu",
     "command.open": "Otevřít File Manager",
     "command.openLeft": "Zobrazit v levém panelu správce souborů",
     "command.openRight": "Zobrazit v pravém panelu správce souborů",

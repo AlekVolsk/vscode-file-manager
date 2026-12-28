@@ -33,6 +33,7 @@ class SevenZipProcess {
         if (options.cancellation?.cancelled) {
             throw new OperationAborted();
         }
+
         options.onProgress?.({ phase: options.phase ?? 'scanning', currentName: '', percent: null });
         return new Promise((resolve, reject) => {
             const archive = args[args.indexOf('--') + 1] ?? '';
@@ -55,6 +56,7 @@ class SevenZipProcess {
             child.stderr.setEncoding('utf8');
             child.stdout.on('data', (text) => {
                 output += text;
+
                 if (Buffer.byteLength(output) > 67_108_864) {
                     stopped = true;
                     child.kill();
@@ -66,8 +68,10 @@ class SevenZipProcess {
                 pending += text;
                 const lines = pending.split(/[\r\n\b]+/);
                 pending = lines.pop() ?? '';
+
                 for (const line of lines) {
                     const match = /\s*(\d{1,3})%\s*(.*)/.exec(line);
+
                     if (match) {
                         options.onProgress?.({ phase: options.phase ?? 'packing',
                             currentName: match[2].trim(), percent: Math.min(100, Number(match[1])) });
@@ -80,6 +84,7 @@ class SevenZipProcess {
             });
             child.on('close', (code) => {
                 clearInterval(timer);
+
                 if (options.cancellation?.cancelled) {
                     reject(new OperationAborted());
                 } else if (code !== 0 || stopped) {

@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "Im Terminal zum Ordner wechseln",
     "command.action": "Tastenaktion von File Manager",
     "command.category": "File Manager",
+    "command.goToTerminal": "Im Terminal zum Ordner wechseln",
     "command.open": "File Manager öffnen",
     "command.openLeft": "Im linken Dateimanager-Bereich anzeigen",
     "command.openRight": "Im rechten Dateimanager-Bereich anzeigen",

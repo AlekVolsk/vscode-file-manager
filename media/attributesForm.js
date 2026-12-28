@@ -1,4 +1,5 @@
 // @ts-check
+/* exported AttributesForm */
 'use strict';
 
 /**
@@ -58,11 +59,13 @@ class AttributesForm {
         this.#element = document.createElement('div');
         this.#element.className = 'attributes-form';
         const values = entries.map((entry) => (this.#windows ? entry.winAttributes : entry.mode) ?? 0);
+
         if (this.#windows) {
             this.#buildWindows(values);
         } else {
             this.#buildPosix(values);
         }
+
         if (entries.some((entry) => entry.isDir)) {
             const label = document.createElement('label');
             label.className = 'dialog-checkbox';
@@ -94,16 +97,19 @@ class AttributesForm {
     get change() {
         let set = 0;
         let clear = 0;
+
         for (const [bit, info] of this.#bits) {
             if (info.state === info.initial || info.state === 'mixed') {
                 continue;
             }
+
             if (info.state === 'on') {
                 set |= bit;
             } else {
                 clear |= bit;
             }
         }
+
         return { set, clear };
     }
 
@@ -118,6 +124,7 @@ class AttributesForm {
             label.className = 'attributes-row-label';
             label.textContent = I18n.t(AttributesForm.#POSIX_ROW_LABELS[index]);
             grid.appendChild(label);
+
             for (const bit of row) {
                 grid.appendChild(this.#checkbox(bit, values));
             }
@@ -144,9 +151,11 @@ class AttributesForm {
     #buildWindows(values) {
         const list = document.createElement('div');
         list.className = 'attributes-list';
+
         for (const bit of AttributesForm.#WINDOWS_BITS) {
             list.appendChild(this.#checkbox(bit, values));
         }
+
         this.#element.appendChild(list);
     }
 
@@ -175,6 +184,7 @@ class AttributesForm {
             } else {
                 info.state = info.initial === 'mixed' ? 'mixed' : 'on';
             }
+
             AttributesForm.#showState(info);
             this.#showOctal();
         });
@@ -194,27 +204,34 @@ class AttributesForm {
         if (!this.#octal || document.activeElement === this.#octal) {
             return;
         }
+
         let mode = 0;
+
         for (const [bit, info] of this.#bits) {
             if (info.state === 'mixed') {
                 this.#octal.value = '';
                 this.#octal.placeholder = I18n.t('attributes.mixed');
                 return;
             }
+
             if (info.state === 'on') {
                 mode |= bit;
             }
         }
+
         const digits = (mode & AttributesForm.#POSIX_SPECIAL_BITS) !== 0 ? 4 : 3;
         this.#octal.value = mode.toString(8).padStart(digits, '0');
     }
 
     #applyOctal() {
         const octal = /** @type {HTMLInputElement} */ (this.#octal);
+
         if (!/^[0-7]{3,4}$/.test(octal.value)) {
             return;
         }
+
         const mode = parseInt(octal.value, 8);
+
         for (const [bit, info] of this.#bits) {
             info.state = (mode & bit) !== 0 ? 'on' : 'off';
             AttributesForm.#showState(info);

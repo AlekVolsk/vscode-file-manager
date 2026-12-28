@@ -24,19 +24,26 @@ class ArchiveExtractor {
 
     async run() {
         const options = this.options;
+
         if (/\.zip$/i.test(options.archivePath)) {
             return new (require('../archiveExtractor').ArchiveExtractor)(options).run();
         }
+
         const temporary = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'fm-7z-extract-'));
         try {
             const engine = new SevenZipEngine();
             const entries = await engine.list(options.archivePath, { cancellation: options.cancellation });
+
             for (const entry of entries) {
                 for (const segment of entry.path.split('/')) {
                     const problem = options.nameProblem(segment);
-                    if (problem) throw new Error(problem);
+
+                    if (problem) {
+                        throw new Error(problem);
+                    }
                 }
             }
+
             await engine.extract(options.archivePath, temporary, [], {
                 cancellation: options.cancellation,
                 onProgress: (progress) => options.onProgress({
@@ -50,7 +57,10 @@ class ArchiveExtractor {
                 move: false, ask: options.ask, cancellation: options.cancellation, onProgress: options.onProgress,
             }).run();
         } catch (error) {
-            if (!(error instanceof OperationAborted)) throw error;
+            if (!(error instanceof OperationAborted)) {
+                throw error;
+            }
+
             return { done: 0, skipped: 0, failed: 0, metadataWarnings: 0, cancelled: true };
         } finally {
             await fs.promises.rm(temporary, { recursive: true, force: true });

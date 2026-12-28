@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "在終端機中前往資料夾",
     "command.action": "File Manager 按鍵動作",
     "command.category": "File Manager",
+    "command.goToTerminal": "在終端機中前往資料夾",
     "command.open": "開啟 File Manager",
     "command.openLeft": "在檔案管理員左側面板中顯示",
     "command.openRight": "在檔案管理員右側面板中顯示",

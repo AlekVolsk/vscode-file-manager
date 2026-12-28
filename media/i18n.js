@@ -1,4 +1,5 @@
 // @ts-check
+/* exported I18n */
 'use strict';
 
 /**

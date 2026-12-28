@@ -1,6 +1,7 @@
 // @ts-check
 'use strict';
 
+const { Common } = require('./common');
 const { Platform } = require('./platform');
 const { I18n } = require('./i18n');
 
@@ -11,10 +12,8 @@ const { I18n } = require('./i18n');
  * folders are reached from Windows, and a name valid only for Linux breaks there.
  */
 class NameValidator {
-    static #WINDOWS_FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f]/;
+    static #WINDOWS_FORBIDDEN = /[<>:"/\\|?*]/;
     static #WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
-    static #MAC_FORBIDDEN = /[/:\u0000]/;
-    static #POSIX_FORBIDDEN = /[/\u0000]/;
     static #MAX_NAME_LENGTH = 255;
 
     /**
@@ -24,6 +23,7 @@ class NameValidator {
         if (Platform.kind === 'win' || Platform.isWsl) {
             return 'windows';
         }
+
         return Platform.kind === 'mac' ? 'mac' : 'posix';
     }
 
@@ -36,19 +36,23 @@ class NameValidator {
         if (name.trim() === '') {
             return I18n.t('error.nameEmpty');
         }
+
         if (name === '.' || name === '..') {
             return I18n.t('error.nameDots', { name });
         }
+
         if (rules === 'windows') {
             return NameValidator.#windowsProblemOf(name);
         }
-        const forbidden = rules === 'mac' ? NameValidator.#MAC_FORBIDDEN : NameValidator.#POSIX_FORBIDDEN;
-        if (forbidden.test(name)) {
+
+        if (name.includes('\0') || name.includes('/') || (rules === 'mac' && name.includes(':'))) {
             return I18n.t(rules === 'mac' ? 'error.nameSlashMac' : 'error.nameSlash');
         }
+
         if (Buffer.byteLength(name, 'utf8') > NameValidator.#MAX_NAME_LENGTH) {
             return I18n.t('error.nameTooLongBytes', { max: NameValidator.#MAX_NAME_LENGTH });
         }
+
         return null;
     }
 
@@ -57,18 +61,22 @@ class NameValidator {
      * @returns {string | null}
      */
     static #windowsProblemOf(name) {
-        if (NameValidator.#WINDOWS_FORBIDDEN.test(name)) {
+        if (Common.hasC0Control(name) || NameValidator.#WINDOWS_FORBIDDEN.test(name)) {
             return I18n.t('error.nameWindowsChars');
         }
+
         if (NameValidator.#WINDOWS_RESERVED.test(name)) {
             return I18n.t('error.nameReserved', { name });
         }
+
         if (/[. ]$/.test(name)) {
             return I18n.t('error.nameTrailing');
         }
+
         if (name.length > NameValidator.#MAX_NAME_LENGTH) {
             return I18n.t('error.nameTooLong', { max: NameValidator.#MAX_NAME_LENGTH });
         }
+
         return null;
     }
 }

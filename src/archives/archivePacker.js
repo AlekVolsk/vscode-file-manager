@@ -29,7 +29,10 @@ class ArchivePacker {
                 }),
             });
         } catch (error) {
-            if (!(error instanceof OperationAborted)) throw error;
+            if (!(error instanceof OperationAborted)) {
+                throw error;
+            }
+
             summary.cancelled = true;
             summary.done = 0;
         }

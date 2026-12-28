@@ -2,7 +2,7 @@
     "name": "file-manager",
     "displayName": "File Manager",
     "description": "Two-panel file manager in an editor tab, in the spirit of Total Commander and Midnight Commander.",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "publisher": "AlekVolsk",
     "author": "AlekVolsk",
     "license": "BSD-3-Clause",
@@ -33,7 +33,10 @@
     ],
     "scripts": {
         "build": "npx --yes @vscode/vsce package -o file-manager.vsix",
-        "check": "tsc -p src/jsconfig.json && tsc -p media/jsconfig.json"
+        "check": "tsc -p src/jsconfig.json && tsc -p media/jsconfig.json && tsc -p tests/jsconfig.json",
+        "eslint": "eslint .",
+        "eslint-fix": "eslint . --fix",
+        "tests": "node --test"
     },
     "contributes": {
         "commands": [
@@ -368,6 +371,12 @@
                 "when": "activeWebviewPanelId == 'fileManager'"
             },
             {
+                "key": "f12",
+                "command": "fileManager.action",
+                "args": "terminalFolder",
+                "when": "activeWebviewPanelId == 'fileManager' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+            },
+            {
                 "key": "ctrl+alt+enter",
                 "mac": "cmd+alt+enter",
                 "command": "fileManager.action",
@@ -382,10 +391,13 @@
         "yazl": "^3.3.1"
     },
     "devDependencies": {
+        "@eslint/js": "^10.0.1",
         "@types/node": "^20.19.43",
         "@types/vscode": "1.94.0",
         "@types/yauzl": "^3.4.0",
         "@types/yazl": "^3.3.1",
+        "eslint": "^10.17.0",
+        "globals": "^17.15.1",
         "typescript": "^7.0.2"
     }
 }

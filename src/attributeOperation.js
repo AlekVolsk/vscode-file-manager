@@ -4,7 +4,6 @@
 const fs = require('fs');
 const path = require('path');
 const { OperationAborted } = require('./operationAborted');
-const { RetryPrompt } = require('./retryPrompt');
 
 /**
  * @typedef {object} BitChange
@@ -44,7 +43,7 @@ class AttributeOperation {
      * @param {BitChange | null} options.windows
      * @param {boolean} options.recursive
      * @param {import('./windowsShell').WindowsShell | null} options.windowsShell
-     * @param {RetryPrompt} options.retry
+     * @param {import('./retryPrompt').RetryPrompt} options.retry
      * @param {(progress: AttributeProgress) => void} options.onProgress
      * @param {{ cancelled: boolean }} options.cancellation
      */
@@ -67,9 +66,11 @@ class AttributeOperation {
         const summary = { done: 0, skipped: 0, failed: 0, metadataWarnings: 0, cancelled: false };
         try {
             this.#report('scanning', '');
+
             for (const entryPath of this.#paths) {
                 await this.#count(entryPath);
             }
+
             for (const entryPath of this.#paths) {
                 if (await this.#applyTree(entryPath)) {
                     summary.done++;
@@ -81,6 +82,7 @@ class AttributeOperation {
             if (!(error instanceof OperationAborted)) {
                 throw error;
             }
+
             summary.cancelled = true;
         }
         return summary;
@@ -92,15 +94,20 @@ class AttributeOperation {
     async #count(entryPath) {
         this.#throwIfCancelled();
         this.#total++;
+
         if (!this.#recursive) {
             return;
         }
+
         const stats = await fs.promises.lstat(entryPath).catch(() => null);
+
         if (!stats?.isDirectory()) {
             return;
         }
+
         this.#report('scanning', entryPath);
         const names = await fs.promises.readdir(entryPath).catch(() => []);
+
         for (const name of names) {
             await this.#count(path.join(entryPath, name));
         }
@@ -119,14 +126,17 @@ class AttributeOperation {
         const statted = await this.#retry.attempt(name, async () => {
             stats = await fs.promises.lstat(entryPath);
         });
+
         if (!statted || stats === null) {
             this.#done++;
             return false;
         }
+
         const entryStats = /** @type {fs.Stats} */ (stats);
         let complete = entryStats.isSymbolicLink()
             || await this.#retry.attempt(name, () => this.#apply(entryPath, entryStats));
         this.#done++;
+
         if (this.#recursive && entryStats.isDirectory()) {
             /** @type {string[]} */
             let names = [];
@@ -134,11 +144,13 @@ class AttributeOperation {
                 names = await fs.promises.readdir(entryPath);
             });
             complete = complete && listed;
+
             for (const child of names) {
                 const childComplete = await this.#applyTree(path.join(entryPath, child));
                 complete = complete && childComplete;
             }
         }
+
         return complete;
     }
 
@@ -151,9 +163,11 @@ class AttributeOperation {
             await this.#windowsShell.changeAttributes(entryPath, this.#windows.set, this.#windows.clear);
             return;
         }
+
         if (this.#posix) {
             const current = stats.mode & 0o7777;
             const wanted = (current & ~this.#posix.clear) | this.#posix.set;
+
             if (wanted !== current) {
                 await fs.promises.chmod(entryPath, wanted);
             }

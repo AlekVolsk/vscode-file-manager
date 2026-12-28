@@ -31,6 +31,7 @@ class TarReader {
                 if (settled) {
                     return;
                 }
+
                 settled = true;
                 input.destroy();
                 reject(error);
@@ -41,9 +42,11 @@ class TarReader {
                         entry.resume();
                         return;
                     }
+
                     if (cancellation.cancelled) {
                         throw new OperationAborted();
                     }
+
                     await onEntry(entry);
                 }).catch(fail);
             });

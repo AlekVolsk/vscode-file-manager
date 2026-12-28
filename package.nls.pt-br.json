@@ -1,7 +1,7 @@
 {
-    "command.goToTerminal": "Ir para a pasta no terminal",
     "command.action": "Ação de tecla do File Manager",
     "command.category": "File Manager",
+    "command.goToTerminal": "Ir para a pasta no terminal",
     "command.open": "Abrir o File Manager",
     "command.openLeft": "Mostrar no painel esquerdo do gerenciador de arquivos",
     "command.openRight": "Mostrar no painel direito do gerenciador de arquivos",

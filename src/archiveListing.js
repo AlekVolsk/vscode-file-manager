@@ -29,17 +29,22 @@ class ArchiveListing {
         if (/^([a-zA-Z]:)?[\\/]/.test(item.path)) {
             return;
         }
+
         const segments = item.path.split('/').filter((segment) => segment !== '' && segment !== '.');
+
         if (segments.length === 0 || segments.includes('..')) {
             return;
         }
+
         for (let depth = 0; depth < segments.length - 1; depth++) {
             this.#ensureFolder(segments.slice(0, depth + 1), null);
         }
+
         if (item.isDir) {
             this.#ensureFolder(segments, item.mtime);
             return;
         }
+
         const parent = segments.slice(0, -1).join('/');
         const name = segments[segments.length - 1];
         /** @type {Map<string, import('./directoryReader').Entry>} */ (this.#folders.get(parent)).set(name, {
@@ -56,6 +61,7 @@ class ArchiveListing {
             hidden: name.startsWith('.'),
             drive: null,
         });
+
         for (let depth = 0; depth < segments.length; depth++) {
             const folder = segments.slice(0, depth).join('/');
             this.#bytesUnder.set(folder, (this.#bytesUnder.get(folder) ?? 0) + item.size);
@@ -87,16 +93,20 @@ class ArchiveListing {
         const key = segments.join('/');
         const parent = segments.slice(0, -1).join('/');
         const name = segments[segments.length - 1];
+
         if (!this.#folders.has(key)) {
             this.#folders.set(key, new Map());
             this.#bytesUnder.set(key, this.#bytesUnder.get(key) ?? 0);
         }
+
         const siblings = /** @type {Map<string, import('./directoryReader').Entry>} */ (this.#folders.get(parent));
         const existing = siblings.get(name);
+
         if (existing && existing.isDir) {
             existing.mtime = mtime ?? existing.mtime;
             return;
         }
+
         siblings.set(name, {
             name,
             isDir: true,

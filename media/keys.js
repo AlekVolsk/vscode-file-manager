@@ -1,4 +1,5 @@
 // @ts-check
+/* exported Keys */
 'use strict';
 
 /**
@@ -55,6 +56,7 @@ class Keys {
         if (!Keys.#mac) {
             return shortcut.replace(/\bShift\+/g, 'Sh+');
         }
+
         return shortcut
             .replace(/\bCtrl\+/g, '⌘+')
             .replace(/\bShift\+/g, '⇧+')

@@ -1,4 +1,5 @@
 // @ts-check
+/* exported ListContextMenu */
 'use strict';
 
 /** Keyboard-accessible popup built from nonempty action groups. */
@@ -36,6 +37,7 @@ class ListContextMenu {
         heading.className = 'menu-heading';
         heading.textContent = title;
         menu.appendChild(heading);
+
         for (const [index, group] of groups.filter((items) => items.length > 0).entries()) {
             if (index > 0) {
                 const separator = document.createElement('hr');
@@ -43,6 +45,7 @@ class ListContextMenu {
                 separator.style.width = '100%';
                 menu.appendChild(separator);
             }
+
             for (const item of group) {
                 const button = document.createElement('button');
                 button.className = 'menu-item';
@@ -56,6 +59,7 @@ class ListContextMenu {
                 menu.appendChild(button);
             }
         }
+
         document.body.appendChild(menu);
         this.#menu = menu;
         const bounds = menu.getBoundingClientRect();
@@ -70,6 +74,7 @@ class ListContextMenu {
             key.stopPropagation();
             const buttons = [...menu.querySelectorAll('button')];
             const index = buttons.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
+
             if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key.key)) {
                 key.preventDefault();
                 const next = key.key === 'Home' ? 0 : key.key === 'End' ? buttons.length - 1
